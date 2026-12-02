@@ -32,9 +32,11 @@ import {
   Smartphone,
   Building2,
   AlertCircle,
+  TrendingUp,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { calculateCappedCpmGross, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { calculateCappedCpmGross, getCappedSubGrossReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 function InstagramIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -736,201 +738,232 @@ export default function AdminSubmissionsReviewPage() {
 
             const clipperUser = sub.clipper;
             const accountHandle = sub.postAccountHandle || clipperUser?.name || '@creator';
+            const cappedNetEarning = Number((getCappedSubGrossReward(sub) * 0.97).toFixed(2));
+            const totalClipViews = sub.verifiedViews || sub.reportedViews || 0;
 
             return (
               <div
                 key={sub.id}
                 id={`clip-${sub.id}`}
-                className="p-5 sm:p-6 rounded-3xl bg-[#0c1022] border border-white/[0.08] hover:border-purple-500/40 transition-all space-y-4 group shadow-xl"
+                className="p-5 sm:p-6 rounded-2xl bg-[#0b0e14] border border-white/[0.08] hover:border-white/[0.16] transition-all shadow-xl"
               >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  {/* Left: Info */}
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                      <span className="font-bold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
-                        {sub.submissionNumber}
-                      </span>
-                      <span className="text-slate-500">•</span>
-                      <span className="text-purple-300 font-bold">{sub.platform}</span>
-                      <span className="text-slate-500">•</span>
-                      <span className="text-slate-400">{new Date(sub.submittedAt).toLocaleDateString()}</span>
-                      <span
-                        className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full ${
-                          isPending
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse'
-                            : isApproved
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                        }`}
-                      >
-                        {sub.status}
-                      </span>
+                {/* Row 1: Meta Header & Status */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                    <span className="font-mono font-bold text-blue-400 bg-blue-500/15 border border-blue-500/25 px-2.5 py-0.5 rounded-md text-[11px]">
+                      {sub.submissionNumber}
+                    </span>
+                    <span className="font-semibold text-slate-300 uppercase tracking-wide text-[11px]">
+                      {sub.platform}
+                    </span>
+                    <span className="text-slate-400 font-mono text-[11px]">
+                      {new Date(sub.submittedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+
+                  <span
+                    className={`text-[11px] font-mono font-bold px-3 py-1 rounded-md border uppercase tracking-wide ${
+                      isPending
+                        ? 'bg-amber-950/60 text-amber-300 border-amber-500/30'
+                        : isApproved
+                        ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/30'
+                        : 'bg-rose-950/60 text-rose-300 border-rose-500/30'
+                    }`}
+                  >
+                    {sub.status.replace(/_/g, ' ')}
+                  </span>
+                </div>
+
+                {/* Row 1b: Clip Title */}
+                <h3 className="text-base sm:text-lg font-bold text-white mt-2.5 truncate">
+                  {sub.title}
+                </h3>
+
+                <div className="border-t border-white/[0.06] my-4" />
+
+                {/* Row 2: 3-Column Clipper / Posted Account / Campaign Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      Clipper
                     </div>
+                    <div className="text-sm font-bold text-white mt-1 truncate">
+                      {clipperUser?.name || 'Verified Clipper'}
+                    </div>
+                    <div className="text-xs text-slate-400 font-mono mt-0.5 truncate">
+                      {clipperUser?.email}
+                    </div>
+                  </div>
 
-                    <h3 className="text-base sm:text-lg font-bold text-white font-display truncate">
-                      {sub.title}
-                    </h3>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      Posted Account
+                    </div>
+                    <div className="text-sm font-bold text-white font-mono mt-1 truncate">
+                      {accountHandle}
+                    </div>
+                  </div>
 
-                    {/* Consolidated Clipper User & Specific Handle Badges */}
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300/90 pt-0.5">
-                      <span className="flex items-center gap-1.5">
-                        {clipperUser?.avatar ? (
-                          <img
-                            src={clipperUser.avatar}
-                            alt={clipperUser.name || 'Clipper'}
-                            className="w-4 h-4 rounded-full object-cover shrink-0 border border-purple-400/40"
-                          />
-                        ) : (
-                          <Users className="w-3.5 h-3.5 text-cyan-400" />
-                        )}
-                        <span>
-                          Clipper User:{' '}
-                          <strong className="text-white">
-                            {clipperUser?.name || 'Verified Clipper'}
-                          </strong>{' '}
-                          <span className="text-[10px] text-slate-400 font-mono">({clipperUser?.email})</span>
-                        </span>
-                      </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      Campaign
+                    </div>
+                    <div className="text-sm font-bold text-white mt-1 truncate">
+                      {sub.campaign?.title}
+                    </div>
+                  </div>
+                </div>
 
-                      <span>•</span>
+                <div className="border-t border-white/[0.06] my-4" />
 
-                      <span className="flex items-center gap-1 bg-white/[0.04] px-2 py-0.5 rounded-lg border border-white/10 font-mono text-[11px]">
-                        <span className="text-slate-400">Account Posted:</span>
-                        <strong className="text-cyan-300 font-bold">{accountHandle}</strong>
-                      </span>
-
-                      <span>•</span>
-
-                      <span>
-                        Campaign:{' '}
-                        <strong className="text-purple-300">
-                          {sub.campaign?.title}
-                        </strong>
-                      </span>
-
-                      <span>•</span>
-
-                      <span>
-                        CPM:{' '}
-                        <strong className="text-emerald-400 font-mono">
-                          ${Number(sub.campaign?.cpmRate || 0.50).toFixed(2)}
-                        </strong>
-                      </span>
-
-                      {clipperUser?.clipperProfile?.upiId ? (
-                        <>
-                          <span>•</span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
-                            <Smartphone className="w-3 h-3 text-emerald-400" />
-                            <span>UPI: {clipperUser.clipperProfile.upiId}</span>
-                          </span>
-                        </>
-                      ) : clipperUser?.clipperProfile?.bankAccountNumber ? (
-                        <>
-                          <span>•</span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/25">
-                            <Building2 className="w-3 h-3 text-purple-400" />
-                            <span>{clipperUser.clipperProfile.bankName || 'Bank'} •••• {clipperUser.clipperProfile.bankAccountNumber.slice(-4)}</span>
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <span>•</span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/25">
-                            <AlertCircle className="w-3 h-3 text-amber-400" />
-                            <span>No Payout Method</span>
-                          </span>
-                        </>
-                      )}
-
-                      <span>•</span>
-
+                {/* Row 3: Views / CPM / Payout Metrics */}
+                <div className="flex flex-wrap items-start gap-8 sm:gap-10">
+                  <div>
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      Views
+                    </div>
+                    <div className="mt-1 font-mono text-sm flex items-center gap-1.5">
                       {sub.verifiedViews > 0 ? (
-                        <span className="text-cyan-400 font-mono font-bold flex items-center gap-1">
-                          <Eye className="w-3 h-3" />
-                          {sub.verifiedViews.toLocaleString()} Verified Views
+                        <>
+                          <span className="font-bold text-white">
+                            {sub.verifiedViews.toLocaleString()}
+                          </span>
+                          <span className="text-xs text-cyan-400 font-normal">(Verified)</span>
                           {sub.verifiedViews > MAX_EARNING_VIEWS_PER_VIDEO && (
-                            <span className="text-[10px] text-amber-300 font-normal ml-1 bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-500/25">
+                            <span className="text-[10px] text-amber-300 font-normal bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-500/25">
                               50K Earn Cap
                             </span>
                           )}
-                        </span>
+                        </>
                       ) : sub.reportedViews > 0 ? (
-                        <span className="text-purple-300 font-mono font-semibold flex items-center gap-1">
-                          <Eye className="w-3 h-3 text-cyan-400" />
-                          {sub.reportedViews.toLocaleString()} Reported Views
-                          <span className="text-[10px] text-amber-400 font-normal ml-1 bg-amber-400/10 px-1.5 py-0.2 rounded border border-amber-400/20">Audit Pending</span>
+                        <>
+                          <span className="font-bold text-white">
+                            {sub.reportedViews.toLocaleString()}
+                          </span>
+                          <span className="text-xs text-slate-400 font-normal">(Audit Pending)</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-bold text-white">0</span>
+                          <span className="text-xs text-slate-400 font-normal">(Pending Sync)</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      CPM
+                    </div>
+                    <div className="text-sm font-bold text-emerald-400 font-mono mt-1">
+                      ${Number(sub.campaign?.cpmRate || 0.50).toFixed(2)}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      Payout
+                    </div>
+                    <div className="mt-1">
+                      {clipperUser?.clipperProfile?.upiId ? (
+                        <span className="inline-block text-xs font-mono font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-md">
+                          UPI: {clipperUser.clipperProfile.upiId}
+                        </span>
+                      ) : clipperUser?.clipperProfile?.bankAccountNumber ? (
+                        <span className="inline-block text-xs font-mono font-semibold text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-md">
+                          {clipperUser.clipperProfile.bankName || 'Bank'} ••••{' '}
+                          {clipperUser.clipperProfile.bankAccountNumber.slice(-4)}
                         </span>
                       ) : (
-                        <span className="text-slate-400 font-mono text-xs flex items-center gap-1">
-                          <Eye className="w-3 h-3 text-slate-500" />
-                          0 Views <span className="text-[10px] text-purple-400/80">(Pending Sync)</span>
+                        <span className="inline-block text-xs font-mono font-semibold text-rose-300 bg-rose-950/60 border border-rose-500/30 px-2 py-0.5 rounded-md">
+                          Not Set
                         </span>
                       )}
                     </div>
-
-                    {sub.rejectionReason && (
-                      <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-xs text-rose-200 mt-2">
-                        <strong>Rejection Reason:</strong> {sub.rejectionReason}
-                      </div>
-                    )}
                   </div>
 
-                  {/* Right: Actions */}
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {isApproved && cappedNetEarning > 0 && (
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                        Clipper Earning
+                      </div>
+                      <div className="mt-1 font-mono text-sm font-bold text-emerald-400 flex items-center gap-1.5">
+                        <span>${cappedNetEarning.toFixed(2)}</span>
+                        {totalClipViews > MAX_EARNING_VIEWS_PER_VIDEO && (
+                          <span className="text-[10px] text-slate-400 font-normal">
+                            (on 50k views)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {sub.rejectionReason && (
+                  <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-xs text-rose-200 mt-4">
+                    <strong>Rejection Reason:</strong> {sub.rejectionReason}
+                  </div>
+                )}
+
+                <div className="border-t border-white/[0.06] my-4" />
+
+                {/* Row 4: Clean Footer Action Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-5">
                     <a
                       href={sub.videoUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-slate-200 hover:text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                      className="text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
+                      <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                       <span>Open Link</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
                     </a>
 
-                    {isPending && (
-                      <>
-                        <button
-                          onClick={() => handleApprove(sub)}
-                          disabled={actionLoading === sub.id}
-                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Approve Clip</span>
-                        </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAudit(sub)}
+                      className="text-xs font-semibold text-slate-300 hover:text-cyan-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Audit Metrics</span>
+                    </button>
 
-                        <button
-                          onClick={() => setRejectModalSub(sub)}
-                          disabled={actionLoading === sub.id}
-                          className="px-4 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 shadow-md shadow-rose-500/20 transition-all cursor-pointer"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          <span>Reject</span>
-                        </button>
-                      </>
-                    )}
-
-                    {/* In-Place Refresh Analytics Button (Paid scraper only runs when Admin clicks Refresh) */}
                     <button
                       type="button"
                       onClick={() => handleQuickRefresh(sub)}
                       disabled={refreshingSubId === sub.id}
-                      className="px-3.5 py-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/25 disabled:opacity-50 border border-pink-500/35 text-xs font-bold text-pink-300 hover:text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                      className="text-xs font-semibold text-slate-400 hover:text-pink-300 disabled:opacity-50 flex items-center gap-1.5 transition-colors cursor-pointer"
                       title="Scrape fresh analytics now & update visible views"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${refreshingSubId === sub.id ? 'animate-spin' : ''}`} />
                       <span>{refreshingSubId === sub.id ? 'Refreshing...' : 'Refresh Views'}</span>
                     </button>
-
-                    {/* In-Place Video Metrics & Settlement Button */}
-                    <button
-                      onClick={() => handleOpenAudit(sub)}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-900/80 to-cyan-900/70 hover:from-purple-800 hover:to-cyan-800 border border-cyan-500/40 text-xs font-bold text-cyan-300 hover:text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-cyan-500/15"
-                    >
-                      <BarChart3 className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Audit Video Metrics</span>
-                    </button>
                   </div>
+
+                  {isPending && (
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleApprove(sub)}
+                        disabled={actionLoading === sub.id}
+                        className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Approve</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setRejectModalSub(sub)}
+                        disabled={actionLoading === sub.id}
+                        className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Reject</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             );
