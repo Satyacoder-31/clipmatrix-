@@ -35,6 +35,33 @@ export function calculateCappedCpmGross(views: number, cpmRate = 0.5): number {
   return Number(((getBillableViews(views) / 1000) * rate).toFixed(2));
 }
 
+/**
+ * Resolves the effective gross reward for a submission, enforcing the 50K per-video
+ * earning view cap even if a legacy database row stored a higher uncapped amount.
+ */
+export function getCappedSubGrossReward(submission: {
+  rewardEarned?: number | null;
+  verifiedViews?: number | null;
+  reportedViews?: number | null;
+  campaign?: { cpmRate?: number | null; rewardModel?: string | null } | null;
+}): number {
+  const views = submission.verifiedViews || submission.reportedViews || 0;
+  const cpmRate =
+    submission.campaign?.cpmRate && submission.campaign.cpmRate > 0
+      ? submission.campaign.cpmRate
+      : 0.5;
+  const maxCappedGross = calculateCappedCpmGross(views, cpmRate);
+  const stored = Number(submission.rewardEarned || 0);
+  if (stored > 0) {
+    const model = (submission.campaign?.rewardModel || 'CPM').toUpperCase();
+    if (model === 'CPM' && views > MAX_EARNING_VIEWS_PER_VIDEO) {
+      return Math.min(stored, maxCappedGross);
+    }
+    return stored;
+  }
+  return maxCappedGross;
+}
+
 export interface CampaignRewardConfig {
   rewardModel: 'CPM' | 'FIXED' | 'MILESTONE' | 'HYBRID' | string;
   rewardPerClip: number;       // For FIXED & HYBRID base ($)

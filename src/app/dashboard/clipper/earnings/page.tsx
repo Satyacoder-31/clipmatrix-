@@ -22,7 +22,11 @@ import {
   Copy,
 } from 'lucide-react';
 import { formatCurrency, formatNumber } from '@/lib/utils';
-import { calculateCappedCpmGross, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import {
+  calculateCappedCpmGross,
+  getCappedSubGrossReward,
+  MAX_EARNING_VIEWS_PER_VIDEO,
+} from '@/lib/rewards';
 
 interface VideoItem {
   id: string;
@@ -113,16 +117,7 @@ export default function ClipperEarningsPage() {
     () =>
       Number(
         approvedSubmissions
-          .reduce(
-            (sum, s) =>
-              sum +
-              (s.rewardEarned ||
-                calculateCappedCpmGross(
-                  s.verifiedViews || s.reportedViews || 0,
-                  s.campaign?.cpmRate || 0.5
-                )),
-            0
-          )
+          .reduce((sum, s) => sum + getCappedSubGrossReward(s), 0)
           .toFixed(2)
       ),
     [approvedSubmissions]
@@ -139,8 +134,16 @@ export default function ClipperEarningsPage() {
     [processedPayouts]
   );
 
-  const platformFee = Number((totalGrossEarnings * 0.03).toFixed(2)); // 3% platform fee
-  const netEarnings = Number((totalGrossEarnings - platformFee).toFixed(2));
+  const netEarnings = useMemo(
+    () =>
+      Number(
+        approvedSubmissions
+          .reduce((sum, s) => sum + Number((getCappedSubGrossReward(s) * 0.97).toFixed(2)), 0)
+          .toFixed(2)
+      ),
+    [approvedSubmissions]
+  );
+  const platformFee = Math.max(0, Number((totalGrossEarnings - netEarnings).toFixed(2))); // 3% platform fee
 
   // Remaining unpaid earnings to be disbursed (based on net earnings after 3% platform fee)
   const remainingPayout = useMemo(
@@ -190,9 +193,7 @@ export default function ClipperEarningsPage() {
       const handle = s.postAccountHandle?.trim() || `${s.platform.toLowerCase()}_account`;
       const platform = s.platform || 'INSTAGRAM';
       const views = s.verifiedViews || s.reportedViews || 0;
-      const grossSubReward = Number(
-        (s.rewardEarned || calculateCappedCpmGross(views, s.campaign?.cpmRate || 0.5)).toFixed(2)
-      );
+      const grossSubReward = Number(getCappedSubGrossReward(s).toFixed(2));
       const reward = Number((grossSubReward * 0.97).toFixed(2));
 
       if (!map[handle]) {
@@ -283,7 +284,7 @@ export default function ClipperEarningsPage() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono font-medium">
             <ShieldCheck className="w-3.5 h-3.5" />
-            STANDARD CPM: $0.50 / 1K VERIFIED VIEWS
+            MAX 50K EARNING VIEWS / CLIP (VIEWS BEYOND 50K COUNT FOR TIERS)
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-display tracking-tight">
             Your Earnings & Payouts
@@ -332,7 +333,7 @@ export default function ClipperEarningsPage() {
           <div className="text-2xl sm:text-3xl font-bold font-mono text-white">
             {formatCurrency(totalGrossEarnings)}
           </div>
-          <div className="text-[11px] text-purple-300/60 mt-1 font-mono">Approved videos ($0.50 CPM)</div>
+          <div className="text-[11px] text-purple-300/60 mt-1 font-mono">Capped at 50K earning views/video</div>
         </div>
 
         {/* Card 2: Paid Out */}
@@ -447,7 +448,7 @@ export default function ClipperEarningsPage() {
               Earnings By Connected Social Account ({accountBreakdown.length})
             </h3>
           </div>
-          <span className="text-xs text-purple-300 font-mono">Rate: $0.50 / 1k views</span>
+          <span className="text-xs text-amber-300 font-mono">Max 50K earning views/clip</span>
         </div>
 
         {accountBreakdown.length === 0 ? (
@@ -507,13 +508,18 @@ export default function ClipperEarningsPage() {
 
                         <div className="flex items-center gap-2 shrink-0 text-right">
                           <div>
-                            <div className="font-mono text-white text-[11px] font-bold">
-                              {formatNumber(vid.verifiedViews)} views
+                            <div className="font-mono text-white text-[11px] font-bold flex items-center justify-end gap-1.5">
+                              {vid.verifiedViews > MAX_EARNING_VIEWS_PER_VIDEO && (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                  Paid 50k cap
+                                </span>
+                              )}
+                              <span>{formatNumber(vid.verifiedViews)} views</span>
                             </div>
                             <div className="font-mono text-emerald-400 text-[10px]">
                               {formatCurrency(vid.rewardEarned)}
                               {vid.verifiedViews > MAX_EARNING_VIEWS_PER_VIDEO && (
-                                <span className="ml-1 text-[9px] text-amber-300">(50K Cap)</span>
+                                <span className="ml-1 text-[9px] text-slate-400">(on 50k views)</span>
                               )}
                             </div>
                           </div>

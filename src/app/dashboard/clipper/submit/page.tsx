@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { formatCurrency } from '@/lib/utils';
+import { getCappedSubGrossReward } from '@/lib/rewards';
 import {
   ArrowLeft,
   Calendar,
@@ -541,7 +542,16 @@ export default function SubmitClipPage() {
                 <div className="p-5 rounded-3xl bg-gradient-to-b from-[#0f1322] to-[#070912] border border-white/[0.08]">
                   <div className="text-xs text-slate-400 mb-1">Total Earned</div>
                   <div className="text-2xl font-bold text-emerald-400 font-display">
-                    {formatCurrency(mySubmissions.reduce((acc, s) => acc + (s.rewardEarned || 0), 0))}
+                    {formatCurrency(
+                      mySubmissions.reduce((acc, s) => {
+                        const isApproved =
+                          s.status === 'APPROVED' ||
+                          s.status === 'VIEWS_VERIFIED' ||
+                          s.status === 'PAID';
+                        if (!isApproved) return acc;
+                        return acc + Number((getCappedSubGrossReward(s) * 0.97).toFixed(2));
+                      }, 0)
+                    )}
                   </div>
                 </div>
                 <div className="p-5 rounded-3xl bg-gradient-to-b from-[#0f1322] to-[#070912] border border-white/[0.08]">

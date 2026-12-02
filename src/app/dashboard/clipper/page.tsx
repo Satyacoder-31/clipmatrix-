@@ -13,7 +13,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { formatCurrency, formatNumber, getStatusBadge } from '@/lib/utils';
-import { MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { getCappedSubGrossReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function ClipperOverviewPage() {
   const [stats, setStats] = useState<any>(null);
@@ -176,10 +176,28 @@ export default function ClipperOverviewPage() {
                         {sub.verifiedViews > 0 ? `${sub.verifiedViews.toLocaleString()} Views` : `${(sub.reportedViews || 0).toLocaleString()} Views (Reported)`}
                       </div>
                       <div className="text-emerald-400 font-semibold text-[11px] font-mono">
-                        {sub.rewardEarned > 0 ? `Earned ${formatCurrency(sub.rewardEarned)}` : (sub.status === 'PENDING_REVIEW' ? 'Pending Review ($0.00)' : '$0.00')}
-                        {(sub.verifiedViews || sub.reportedViews || 0) > MAX_EARNING_VIEWS_PER_VIDEO && (
-                          <span className="ml-1.5 text-[9px] text-amber-300">(50K Earn Cap)</span>
-                        )}
+                        {(() => {
+                          const isApproved =
+                            sub.status === 'APPROVED' ||
+                            sub.status === 'VIEWS_VERIFIED' ||
+                            sub.status === 'PAID';
+                          const views = sub.verifiedViews || sub.reportedViews || 0;
+                          const displayNet = isApproved
+                            ? Number((getCappedSubGrossReward(sub) * 0.97).toFixed(2))
+                            : Number(sub.rewardEarned || 0);
+
+                          if (displayNet > 0) {
+                            return (
+                              <>
+                                {`Earned ${formatCurrency(displayNet)}`}
+                                {views > MAX_EARNING_VIEWS_PER_VIDEO && (
+                                  <span className="ml-1.5 text-[9px] text-amber-300">(on 50K views)</span>
+                                )}
+                              </>
+                            );
+                          }
+                          return sub.status === 'PENDING_REVIEW' ? 'Pending Review ($0.00)' : '$0.00';
+                        })()}
                       </div>
                     </div>
 

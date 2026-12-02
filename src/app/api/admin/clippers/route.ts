@@ -4,6 +4,7 @@ import { getCurrentUser, DEMO_USERS } from '@/lib/auth';
 import {
   calculateCappedCpmGross,
   getBillableViews,
+  getCappedSubGrossReward,
   getClipperTier,
   MAX_EARNING_VIEWS_PER_VIDEO,
 } from '@/lib/rewards';
@@ -27,7 +28,7 @@ export async function GET() {
         submissions: {
           include: {
             campaign: {
-              select: { id: true, title: true, cpmRate: true },
+              select: { id: true, title: true, cpmRate: true, rewardModel: true },
             },
           },
           orderBy: { submittedAt: 'desc' },
@@ -61,22 +62,20 @@ export async function GET() {
       // Total gross earnings generated (earnings per clip stop at 50,000 views; views beyond 50k still count)
       const grossEarnings = Number(
         approvedSubs
-          .reduce(
-            (acc, s) =>
-              acc +
-              (s.rewardEarned ||
-                calculateCappedCpmGross(
-                  s.verifiedViews || s.reportedViews || 0,
-                  s.campaign?.cpmRate || 0.5
-                )),
-            0
-          )
+          .reduce((acc, s) => acc + getCappedSubGrossReward(s), 0)
           .toFixed(2)
       );
 
-      // Deduct 3% platform fee for net clipper earnings
-      const platformFee = Number((grossEarnings * 0.03).toFixed(2));
-      const totalEarnings = Number((grossEarnings - platformFee).toFixed(2));
+      // Total net earnings summed consistently per clip (after 3% platform fee)
+      const totalEarnings = Number(
+        approvedSubs
+          .reduce((acc, s) => {
+            const grossSubReward = getCappedSubGrossReward(s);
+            return acc + Number((grossSubReward * 0.97).toFixed(2));
+          }, 0)
+          .toFixed(2)
+      );
+      const platformFee = Math.max(0, Number((grossEarnings - totalEarnings).toFixed(2)));
 
       // Total paid out through processed payouts
       const processedWithdrawals = clipper.withdrawals.filter(
@@ -121,9 +120,7 @@ export async function GET() {
         const handle = s.postAccountHandle?.trim() || `${s.platform.toLowerCase()}_account`;
         const platform = s.platform || 'INSTAGRAM';
         const views = s.verifiedViews || s.reportedViews || 0;
-        const grossSubReward = Number(
-          (s.rewardEarned || calculateCappedCpmGross(views, s.campaign?.cpmRate || 0.5)).toFixed(2)
-        );
+        const grossSubReward = Number(getCappedSubGrossReward(s).toFixed(2));
         const reward = Number((grossSubReward * 0.97).toFixed(2));
 
         if (!accountMap[handle]) {

@@ -302,7 +302,7 @@ export default function AdminClipperPayoutsPage() {
             Clipper Earnings & Payout Settlements
           </h1>
           <p className="text-xs sm:text-sm text-purple-200/70 mt-1">
-            All campaigns standard rate: <span className="text-cyan-400 font-mono font-bold">$0.50 CPM</span> ($0.50 per 1,000 verified views). Pay clippers directly via UPI / Bank and deduct from earnings.
+            Earnings stop at <span className="text-amber-300 font-mono font-bold">50,000 views per video</span> while full views continue counting across Brand &amp; Admin telemetry. Pay clippers directly via UPI / Bank.
           </p>
         </div>
 
@@ -338,7 +338,7 @@ export default function AdminClipperPayoutsPage() {
           <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">
             {formatCurrency(summary.totalGrossEarnings)}
           </div>
-          <div className="text-[11px] text-emerald-300/60 mt-1">Generated at $0.50 CPM</div>
+          <div className="text-[11px] text-emerald-300/60 mt-1">Capped at 50K earning views/video</div>
         </div>
 
         <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#180f33] to-[#0d071c] border border-purple-900/40 shadow-lg relative overflow-hidden">
@@ -579,7 +579,7 @@ export default function AdminClipperPayoutsPage() {
                       <div className="text-sm sm:text-base font-bold font-mono text-emerald-400">
                         {formatCurrency(clipper.metrics.totalEarnings)}
                       </div>
-                      <div className="text-[10px] text-purple-400/60 font-mono">$0.50 CPM</div>
+                      <div className="text-[10px] text-amber-300/80 font-mono">50K view cap/video</div>
                     </div>
 
                     <div>
@@ -722,11 +722,19 @@ export default function AdminClipperPayoutsPage() {
 
                                       <div className="flex items-center gap-3 shrink-0 text-right">
                                         <div>
-                                          <div className="font-mono text-white text-[11px] font-bold">
-                                            {formatNumber(vid.verifiedViews)} views
+                                          <div className="font-mono text-white text-[11px] font-bold flex items-center justify-end gap-1.5">
+                                            {vid.verifiedViews > 50000 && (
+                                              <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                                Paid 50k cap
+                                              </span>
+                                            )}
+                                            <span>{formatNumber(vid.verifiedViews)} views</span>
                                           </div>
                                           <div className="font-mono text-emerald-400 text-[10px]">
                                             {formatCurrency(vid.rewardEarned)}
+                                            {vid.verifiedViews > 50000 && (
+                                              <span className="text-slate-400 ml-1">(on 50k views)</span>
+                                            )}
                                           </div>
                                         </div>
 

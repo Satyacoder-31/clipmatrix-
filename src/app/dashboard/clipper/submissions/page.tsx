@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ExternalLink, Eye, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getStatusBadge, formatCurrency } from '@/lib/utils';
-import { MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { getCappedSubGrossReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function ClipperSubmissionsPage() {
   const [submissions, setSubmissions] = useState<any[]>([]);
@@ -99,25 +99,40 @@ export default function ClipperSubmissionsPage() {
                         )}
                       </td>
                       <td className="py-3.5 px-4 font-bold">
-                        {sub.rewardEarned > 0 ? (
-                          <div>
-                            <span className="text-emerald-400 font-mono">{formatCurrency(sub.rewardEarned)}</span>
-                            {(sub.verifiedViews || sub.reportedViews || 0) > MAX_EARNING_VIEWS_PER_VIDEO && (
-                              <div className="text-[9px] text-amber-300 font-normal font-mono">
-                                50K view earn cap
+                        {(() => {
+                          const isApproved =
+                            sub.status === 'APPROVED' ||
+                            sub.status === 'VIEWS_VERIFIED' ||
+                            sub.status === 'PAID';
+                          const views = sub.verifiedViews || sub.reportedViews || 0;
+                          const displayNet = isApproved
+                            ? Number((getCappedSubGrossReward(sub) * 0.97).toFixed(2))
+                            : Number(sub.rewardEarned || 0);
+
+                          if (displayNet > 0) {
+                            return (
+                              <div>
+                                <span className="text-emerald-400 font-mono">{formatCurrency(displayNet)}</span>
+                                {views > MAX_EARNING_VIEWS_PER_VIDEO && (
+                                  <div className="text-[9px] text-amber-300 font-normal font-mono">
+                                    on 50K views (cap)
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
-                        ) : isPending ? (
-                          <span className="text-slate-400 font-mono flex items-center gap-1 text-xs">
-                            $0.00
-                            <span className="text-[9px] text-amber-400 font-normal bg-amber-400/10 px-1 py-0.2 rounded border border-amber-400/20">
-                              Pending
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="text-emerald-400 font-mono">$0.00</span>
-                        )}
+                            );
+                          }
+                          if (isPending) {
+                            return (
+                              <span className="text-slate-400 font-mono flex items-center gap-1 text-xs">
+                                $0.00
+                                <span className="text-[9px] text-amber-400 font-normal bg-amber-400/10 px-1 py-0.2 rounded border border-amber-400/20">
+                                  Pending
+                                </span>
+                              </span>
+                            );
+                          }
+                          return <span className="text-emerald-400 font-mono">$0.00</span>;
+                        })()}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${badge.classes}`}>
