@@ -48,7 +48,12 @@ export async function GET(request: Request) {
       if (campaignId) where.campaignId = campaignId;
     }
 
-    if (status && status !== 'ALL') where.status = status;
+    if (isBrandView) {
+      // Brand portal shows only approved/live clips and hides internal moderation status
+      where.status = { in: ['APPROVED', 'VIEWS_VERIFIED', 'PAID'] };
+    } else if (status && status !== 'ALL') {
+      where.status = status;
+    }
     if (platform && platform !== 'ALL') where.platform = platform;
 
     let submissions: any[] = [];
@@ -111,7 +116,6 @@ export async function GET(request: Request) {
           platform: sub.platform,
           videoUrl: sub.videoUrl,
           title: sub.title,
-          status: sub.status,
           verifiedViews: sub.verifiedViews || 0,
           reportedViews: sub.reportedViews || 0,
           submittedAt: sub.submittedAt,

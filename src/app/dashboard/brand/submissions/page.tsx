@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Share2, Filter, KeyRound } from 'lucide-react';
-import { getStatusBadge } from '@/lib/utils';
 import { useSearchParams } from 'next/navigation';
 
 export default function BrandReviewSubmissionsPage() {
@@ -85,19 +84,18 @@ export default function BrandReviewSubmissionsPage() {
                 <th className="py-3.5 px-4">Clipper Account</th>
                 <th className="py-3.5 px-4">Platform</th>
                 <th className="py-3.5 px-4">Verified Views</th>
-                <th className="py-3.5 px-4">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.05]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-xs text-slate-400 font-mono">
+                  <td colSpan={5} className="py-12 text-center text-xs text-slate-400 font-mono">
                     Loading verified clips...
                   </td>
                 </tr>
               ) : submissions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center">
+                  <td colSpan={5} className="py-16 text-center">
                     <div className="space-y-3">
                       <Share2 className="w-8 h-8 text-purple-400 mx-auto opacity-50" />
                       <div className="text-sm font-bold text-white font-display">
@@ -123,9 +121,7 @@ export default function BrandReviewSubmissionsPage() {
                   </td>
                 </tr>
               ) : (
-                submissions.map((sub) => {
-                  const badge = getStatusBadge(sub.status);
-                  return (
+                submissions.map((sub) => (
                     <tr key={sub.id} className="hover:bg-purple-950/20 transition-colors">
                       <td className="py-4 px-4 font-mono text-slate-400 text-[11px]">
                         {sub.submissionNumber}
@@ -166,15 +162,8 @@ export default function BrandReviewSubmissionsPage() {
                         </div>
                         <div className="text-[10px] text-emerald-400 font-mono">Verified Views</div>
                       </td>
-
-                      <td className="py-4 px-4">
-                        <span className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${badge.classes}`}>
-                          {badge.label}
-                        </span>
-                      </td>
                     </tr>
-                  );
-                })
+                ))
               )}
             </tbody>
           </table>

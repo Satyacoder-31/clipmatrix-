@@ -15,7 +15,7 @@ import {
   KeyRound,
   AlertCircle,
 } from 'lucide-react';
-import { formatNumber, getStatusBadge } from '@/lib/utils';
+import { formatNumber } from '@/lib/utils';
 import Link from 'next/link';
 
 export default function BrandOverviewPage() {
@@ -307,9 +307,7 @@ export default function BrandOverviewPage() {
           </div>
         ) : (
           <div className="divide-y divide-purple-900/30 text-xs">
-            {submissions.slice(0, 6).map((sub) => {
-              const badge = getStatusBadge(sub.status);
-              return (
+            {submissions.slice(0, 6).map((sub) => (
                 <div key={sub.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -343,13 +341,9 @@ export default function BrandOverviewPage() {
                       </div>
                       <div className="text-[10px] text-emerald-400 font-mono">Verified Reach</div>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${badge.classes}`}>
-                      {badge.label}
-                    </span>
                   </div>
                 </div>
-              );
-            })}
+            ))}
           </div>
         )}
       </div>
