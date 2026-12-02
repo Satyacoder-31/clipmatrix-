@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const fetchSessionWithRetry = async (retries = 1): Promise<any> => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const res = await fetch('/api/auth/me?portal=ADMIN', { cache: 'no-store' });
         return await res.json();
       } catch (err) {
         if (retries > 0) {
@@ -48,8 +48,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     };
 
     syncAdminSession();
+    const handleFocus = () => {
+      syncAdminSession();
+    };
+    window.addEventListener('focus', handleFocus);
     return () => {
       isMounted = false;
+      window.removeEventListener('focus', handleFocus);
     };
   }, [router]);
 

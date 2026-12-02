@@ -5,16 +5,19 @@ import { scrapeVideoMetrics } from '@/lib/scrapers';
 
 export async function GET(request: Request) {
   try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const { searchParams } = new URL(request.url);
     const campaignId = searchParams.get('campaignId');
     const status = searchParams.get('status');
     const platform = searchParams.get('platform');
     const portal = searchParams.get('portal');
+
+    const user = await getCurrentUser(
+      portal === 'admin' ? 'ADMIN' : portal === 'brand' ? 'BRAND' : undefined
+    );
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const isBrandView = user.role === 'BRAND' || (user.role === 'ADMIN' && portal === 'brand');
 
     const where: any = {};

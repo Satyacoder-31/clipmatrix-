@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, generateToken, DEMO_USERS } from '@/lib/auth';
+import { hashPassword, generateToken, setSessionCookies, DEMO_USERS } from '@/lib/auth';
 
 function getBaseUrl(request: Request): string {
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
@@ -123,13 +123,7 @@ export async function POST(request: Request) {
       redirectUrl: '/dashboard/clipper',
     });
 
-    response.cookies.set('clipmatrix_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60
-    });
+    setSessionCookies(response, token, 'CLIPPER');
 
     return response;
   } catch (error) {

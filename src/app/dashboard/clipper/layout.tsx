@@ -17,7 +17,7 @@ export default function ClipperLayout({ children }: { children: React.ReactNode 
 
     const fetchSessionWithRetry = async (retries = 1): Promise<any> => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const res = await fetch('/api/auth/me?portal=CLIPPER', { cache: 'no-store' });
         return await res.json();
       } catch (err) {
         if (retries > 0) {
@@ -40,7 +40,7 @@ export default function ClipperLayout({ children }: { children: React.ReactNode 
 
         // Prevent legacy seeded demo clipper session from impersonating Discord clippers
         if (data.user?.email === 'clipper@clipmatrix.com') {
-          await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+          await fetch('/api/auth/logout?portal=CLIPPER', { method: 'POST' }).catch(() => {});
           router.push('/auth/register-clipper');
           return;
         }

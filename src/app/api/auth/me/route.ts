@@ -1,11 +1,27 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser, DEMO_USERS, hashPassword, verifyPassword, generateToken } from '@/lib/auth';
+import {
+  getCurrentUser,
+  DEMO_USERS,
+  hashPassword,
+  verifyPassword,
+  generateToken,
+  setSessionCookies,
+  type PortalRole,
+} from '@/lib/auth';
 import { getClipperTier } from '@/lib/rewards';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const user = await getCurrentUser();
+    let preferredRole: PortalRole | undefined;
+    try {
+      const portal = new URL(request.url).searchParams.get('portal')?.toUpperCase();
+      if (portal === 'ADMIN' || portal === 'BRAND' || portal === 'CLIPPER') {
+        preferredRole = portal;
+      }
+    } catch {}
+
+    const user = await getCurrentUser(preferredRole);
     if (!user) {
       return NextResponse.json({ authenticated: false, user: null });
     }
@@ -69,13 +85,8 @@ export async function GET() {
         name: user.name,
       });
 
-      response.cookies.set('clipmatrix_session', freshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 7 * 24 * 60 * 60, // 7 days from now
-      });
+      // Sliding 7-day session renewal: renew this role's dedicated cookie without clobbering other active portal tabs
+      setSessionCookies(response, freshToken, user.role as PortalRole, { onlyRoleCookie: true });
     } catch {}
 
     return response;
@@ -306,13 +317,7 @@ export async function PATCH(request: Request) {
         role: user.role as 'BRAND' | 'CLIPPER' | 'ADMIN',
         name: updatedName,
       });
-      response.cookies.set('clipmatrix_session', freshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 7 * 24 * 60 * 60,
-      });
+      setSessionCookies(response, freshToken, user.role as PortalRole, { onlyRoleCookie: true });
     }
 
     return response;

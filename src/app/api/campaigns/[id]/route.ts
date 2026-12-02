@@ -72,7 +72,7 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser('ADMIN');
     if (!user || user.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Unauthorized: Only Admins can update campaign controls.' }, { status: 403 });
     }

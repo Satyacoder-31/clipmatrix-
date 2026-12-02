@@ -7,7 +7,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser('ADMIN');
     if (!user || user.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Admin permissions required' }, { status: 403 });
     }

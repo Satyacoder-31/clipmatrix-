@@ -17,7 +17,7 @@ export default function BrandLayout({ children }: { children: React.ReactNode })
 
     const fetchSessionWithRetry = async (retries = 1): Promise<any> => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const res = await fetch('/api/auth/me?portal=BRAND', { cache: 'no-store' });
         return await res.json();
       } catch (err) {
         if (retries > 0) {

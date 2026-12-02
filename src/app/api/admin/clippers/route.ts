@@ -11,7 +11,7 @@ import {
 
 export async function GET() {
   try {
-    let user = await getCurrentUser();
+    let user = await getCurrentUser('ADMIN');
     if (!user || user.role !== 'ADMIN') {
       if (user) {
         user = DEMO_USERS.ADMIN;
@@ -220,7 +220,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    let user = await getCurrentUser();
+    let user = await getCurrentUser('ADMIN');
     if (!user || user.role !== 'ADMIN') {
       if (user) {
         user = DEMO_USERS.ADMIN;
@@ -356,7 +356,7 @@ export async function POST(request: Request) {
  */
 export async function PATCH(request: Request) {
   try {
-    let user = await getCurrentUser();
+    let user = await getCurrentUser('ADMIN');
     if (!user || user.role !== 'ADMIN') {
       if (user) {
         user = DEMO_USERS.ADMIN;

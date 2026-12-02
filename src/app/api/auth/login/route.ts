@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verifyPassword, generateToken, DEMO_USERS } from '@/lib/auth';
+import { verifyPassword, generateToken, setSessionCookies, DEMO_USERS } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
@@ -50,13 +50,7 @@ export async function POST(request: Request) {
         token,
       });
 
-      response.cookies.set('clipmatrix_session', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 7 * 24 * 60 * 60, // 7 days
-      });
+      setSessionCookies(response, token, activeUser.role as 'ADMIN' | 'BRAND' | 'CLIPPER');
 
       return response;
     }
@@ -145,13 +139,7 @@ export async function POST(request: Request) {
       token,
     });
 
-    response.cookies.set('clipmatrix_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
-    });
+    setSessionCookies(response, token, user.role as 'BRAND' | 'CLIPPER' | 'ADMIN');
 
     return response;
   } catch (error: any) {

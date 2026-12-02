@@ -11,7 +11,7 @@ import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/re
  */
 export async function POST(request: Request) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser('ADMIN');
     if (!user || user.role !== 'ADMIN') {
       return NextResponse.json(
         { error: 'Unauthorized: Only Admins can trigger live analytics refresh.' },

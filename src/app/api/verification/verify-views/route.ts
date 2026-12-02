@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser, generateToken, DEMO_USERS } from '@/lib/auth';
+import { getCurrentUser, generateToken, setSessionCookies, DEMO_USERS } from '@/lib/auth';
 import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 /**
@@ -10,7 +10,7 @@ import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/re
  */
 export async function POST(request: Request) {
   try {
-    let user = await getCurrentUser();
+    let user = await getCurrentUser('ADMIN');
     // Allow demo admin fallback if user is authenticated or demo testing
     if (!user || user.role !== 'ADMIN') {
       if (user) {
@@ -188,13 +188,7 @@ export async function POST(request: Request) {
       role: 'ADMIN',
       name: 'ClipMatrix Super Admin',
     });
-    response.cookies.set('clipmatrix_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60,
-    });
+    setSessionCookies(response, token, 'ADMIN', { onlyRoleCookie: true });
 
     return response;
   } catch (error) {

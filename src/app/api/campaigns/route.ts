@@ -16,8 +16,11 @@ export async function GET(request: Request) {
 
     const where: any = {};
 
-    const user = await getCurrentUser();
-    const isBrandView = user?.role === 'BRAND' || (user?.role === 'ADMIN' && portal === 'brand');
+    const user = await getCurrentUser(
+      portal === 'admin' ? 'ADMIN' : portal === 'brand' ? 'BRAND' : undefined
+    );
+    const isBrandView =
+      portal !== 'admin' && (user?.role === 'BRAND' || (user?.role === 'ADMIN' && portal === 'brand'));
     const brandId = searchParams.get('brandId');
 
     // Note: In Brand directory view, list ALL registered campaigns so users can see the registry
@@ -170,7 +173,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser('ADMIN');
     // Only administrators can manage and post campaigns
     if (!user || user.role !== 'ADMIN') {
       return NextResponse.json(

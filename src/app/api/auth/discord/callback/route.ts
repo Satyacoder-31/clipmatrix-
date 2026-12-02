@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, generateToken } from '@/lib/auth';
+import { hashPassword, generateToken, setSessionCookies } from '@/lib/auth';
 
 function getBaseUrl(request: Request): string {
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
@@ -152,13 +152,7 @@ export async function GET(request: Request) {
 
     // 5. Redirect strictly to clipper dashboard on the correct public base URL
     const response = NextResponse.redirect(`${baseUrl}/dashboard/clipper`);
-    response.cookies.set('clipmatrix_session', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60,
-    });
+    setSessionCookies(response, token, 'CLIPPER');
 
     return response;
   } catch (err) {

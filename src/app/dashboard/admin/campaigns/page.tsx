@@ -73,7 +73,7 @@ export default function AdminCampaignsPage() {
 
   const fetchCampaigns = () => {
     setLoading(true);
-    fetch('/api/campaigns?status=ALL')
+    fetch('/api/campaigns?status=ALL&portal=admin')
       .then((r) => r.json())
       .then((data) => {
         if (data.campaigns) setCampaigns(data.campaigns);
@@ -203,9 +203,12 @@ export default function AdminCampaignsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setToastMsg(`Campaign status updated to ${newStatus}`);
         fetchCampaigns();
+      } else {
+        setToastMsg(`❌ ${data.error || 'Failed to update campaign status'}`);
       }
     } catch {
       setToastMsg('Failed to update campaign status');
@@ -236,6 +239,10 @@ export default function AdminCampaignsPage() {
         setToastMsg(`✅ Updated "${editTitle.trim()}" successfully!`);
         setEditingCamp(null);
         fetchCampaigns();
+      } else if (res.status === 401 || res.status === 403) {
+        setToastMsg(
+          `❌ ${data.error || 'Admin session was overwritten by another portal login.'} Please sign in at /auth/admin once to lock your Admin cookie.`
+        );
       } else {
         setToastMsg(`❌ ${data.error || 'Failed to update campaign'}`);
       }

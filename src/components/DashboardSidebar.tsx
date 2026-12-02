@@ -47,7 +47,7 @@ export default function DashboardSidebar({
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch(`/api/auth/logout?portal=${role}`, { method: 'POST' });
     } catch {
       // Ignore network errors on logout
     }
