@@ -15,13 +15,15 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
+import { getBillableViews, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function ForClippersPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [viewsSim, setViewsSim] = useState(150000);
+  const [viewsSim, setViewsSim] = useState(50000);
   const cpmRate = 140; // ₹140 per 1k views
 
-  const grossEarnings = (viewsSim / 1000) * cpmRate;
+  const billableViewsSim = getBillableViews(viewsSim);
+  const grossEarnings = (billableViewsSim / 1000) * cpmRate;
   const platformFee = grossEarnings * 0.03;
   const potentialEarnings = Math.floor(grossEarnings - platformFee);
 
@@ -124,6 +126,11 @@ export default function ForClippersPage() {
               <div className="text-[11px] text-purple-300/70 font-mono mt-0.5">
                 Net earnings (3% platform fee: -₹{Math.floor(platformFee).toLocaleString('en-IN')})
               </div>
+              {viewsSim > MAX_EARNING_VIEWS_PER_VIDEO && (
+                <div className="text-[10px] text-amber-300 font-mono mt-1">
+                  Earning stops at 50K views/clip • Extra views still count!
+                </div>
+              )}
             </div>
             <div className="p-4 rounded-xl bg-[#140b26] border border-purple-900/40">
               <div className="text-xs text-purple-300">Withdrawal Speed</div>

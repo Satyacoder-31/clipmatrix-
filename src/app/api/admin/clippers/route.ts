@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, DEMO_USERS } from '@/lib/auth';
-import { getClipperTier } from '@/lib/rewards';
+import {
+  calculateCappedCpmGross,
+  getBillableViews,
+  getClipperTier,
+  MAX_EARNING_VIEWS_PER_VIDEO,
+} from '@/lib/rewards';
 
 export async function GET() {
   try {
@@ -53,10 +58,19 @@ export async function GET() {
         0
       );
 
-      // Total gross earnings generated at $0.50 CPM standard: (views / 1000) * 0.5
+      // Total gross earnings generated (earnings per clip stop at 50,000 views; views beyond 50k still count)
       const grossEarnings = Number(
         approvedSubs
-          .reduce((acc, s) => acc + (s.rewardEarned || ((s.verifiedViews || s.reportedViews || 0) / 1000) * 0.5), 0)
+          .reduce(
+            (acc, s) =>
+              acc +
+              (s.rewardEarned ||
+                calculateCappedCpmGross(
+                  s.verifiedViews || s.reportedViews || 0,
+                  s.campaign?.cpmRate || 0.5
+                )),
+            0
+          )
           .toFixed(2)
       );
 
@@ -75,12 +89,20 @@ export async function GET() {
       // Unpaid earnings due to be paid to clipper
       const unpaidEarnings = Math.max(0, Number((totalEarnings - totalPaidOut).toFixed(2)));
 
-      // Pending review views & estimated earnings
+      // Pending review views & estimated earnings (per video capped at 50K earning views)
       const pendingViews = pendingSubs.reduce(
         (acc, s) => acc + (s.reportedViews || 0),
         0
       );
-      const pendingEstimatedEarnings = Number(((pendingViews / 1000) * 0.5).toFixed(2));
+      const pendingEstimatedEarnings = Number(
+        pendingSubs
+          .reduce(
+            (acc, s) =>
+              acc + calculateCappedCpmGross(s.reportedViews || 0, s.campaign?.cpmRate || 0.5),
+            0
+          )
+          .toFixed(2)
+      );
 
       // Multi-account breakdown: group approved videos and views by postAccountHandle
       const accountMap: Record<
@@ -99,7 +121,9 @@ export async function GET() {
         const handle = s.postAccountHandle?.trim() || `${s.platform.toLowerCase()}_account`;
         const platform = s.platform || 'INSTAGRAM';
         const views = s.verifiedViews || s.reportedViews || 0;
-        const grossSubReward = Number((s.rewardEarned || (views / 1000) * 0.5).toFixed(2));
+        const grossSubReward = Number(
+          (s.rewardEarned || calculateCappedCpmGross(views, s.campaign?.cpmRate || 0.5)).toFixed(2)
+        );
         const reward = Number((grossSubReward * 0.97).toFixed(2));
 
         if (!accountMap[handle]) {
@@ -126,6 +150,8 @@ export async function GET() {
           campaignTitle: s.campaign?.title || 'Active Campaign',
           platform: s.platform,
           verifiedViews: views,
+          billableViews: getBillableViews(views),
+          earningCapReached: views > MAX_EARNING_VIEWS_PER_VIDEO,
           rewardEarned: reward,
           submittedAt: s.submittedAt,
         });

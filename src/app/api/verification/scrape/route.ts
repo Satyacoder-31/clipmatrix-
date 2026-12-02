@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { scrapeVideoMetrics } from '@/lib/scrapers';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { calculateSubmissionReward } from '@/lib/rewards';
+import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 /**
  * Admin-Only Live Scraper & Analytics Refresh Endpoint
@@ -97,7 +97,11 @@ export async function POST(request: Request) {
                 : {}),
               ...(stats.thumbnailUrl ? { thumbnailUrl: stats.thumbnailUrl } : {}),
               ...(shouldUpdateTitle ? { title: stats.title } : {}),
-              reviewNotes: `Refreshed by Admin (${stats.verificationMethod}) at ${new Date().toISOString()}.\nLive Views: ${nextReported.toLocaleString()}.`,
+              reviewNotes: `Refreshed by Admin (${stats.verificationMethod}) at ${new Date().toISOString()}.\nLive Views: ${nextReported.toLocaleString()}.${
+                nextReported > MAX_EARNING_VIEWS_PER_VIDEO
+                  ? ` (All views counted; earning capped at ${MAX_EARNING_VIEWS_PER_VIDEO.toLocaleString()} views)`
+                  : ''
+              }`,
             },
           });
 

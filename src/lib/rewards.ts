@@ -2,6 +2,8 @@ export interface RewardCalculationResult {
   rewardAmount: number;
   grossReward: number;
   platformFee: number;
+  billableViews: number;
+  totalViews: number;
   calculationDetails: string;
   breakdown: {
     baseReward: number;
@@ -9,11 +11,29 @@ export interface RewardCalculationResult {
     milestoneBonus: number;
     platformFee: number;
     capApplied: boolean;
+    viewCapApplied: boolean;
   };
 }
 
 export const PLATFORM_FEE_PERCENT = 3;
 export const PLATFORM_FEE_RATE = 0.03;
+export const MAX_EARNING_VIEWS_PER_VIDEO = 50000;
+
+/**
+ * Caps billable views for earning calculations at 50,000 views per video.
+ * Views above 50,000 are still counted in metrics and tier progress, but do not generate additional earnings.
+ */
+export function getBillableViews(views: number): number {
+  return Math.min(Math.max(0, Number(views) || 0), MAX_EARNING_VIEWS_PER_VIDEO);
+}
+
+/**
+ * Calculates gross CPM reward for a single clip, capping earning views at 50,000.
+ */
+export function calculateCappedCpmGross(views: number, cpmRate = 0.5): number {
+  const rate = cpmRate > 0 ? cpmRate : 0.5;
+  return Number(((getBillableViews(views) / 1000) * rate).toFixed(2));
+}
 
 export interface CampaignRewardConfig {
   rewardModel: 'CPM' | 'FIXED' | 'MILESTONE' | 'HYBRID' | string;
@@ -27,6 +47,7 @@ export interface CampaignRewardConfig {
 /**
  * Calculates earnings for a submission based on verified views and campaign reward rules.
  * Default platform rate: $0.50 CPM ($0.50 per 1,000 verified views).
+ * Per-video earning stops once a clip crosses 50,000 views (excess views are still counted, not paid).
  * Deducts 3% platform fee to determine net creator payout.
  */
 export function calculateSubmissionReward(
@@ -38,6 +59,10 @@ export function calculateSubmissionReward(
   let cpmReward = 0;
   let milestoneBonus = 0;
   let calculationDetails = '';
+
+  const totalViews = Math.max(0, Number(verifiedViews) || 0);
+  const billableViews = getBillableViews(totalViews);
+  const viewCapApplied = totalViews > MAX_EARNING_VIEWS_PER_VIDEO;
 
   const model = (config.rewardModel || 'CPM').toUpperCase();
   const cpmRate = config.cpmRate > 0 ? config.cpmRate : 0.5;
@@ -51,10 +76,12 @@ export function calculateSubmissionReward(
 
     case 'CPM':
     default:
-      // Model B: CPM based on verified views: (Views / 1000) * CPM Rate ($0.50 CPM)
-      cpmReward = Number(((verifiedViews / 1000) * cpmRate).toFixed(2));
+      // Model B: CPM based on billable verified views (capped at 50,000 views per video)
+      cpmReward = Number(((billableViews / 1000) * cpmRate).toFixed(2));
       reward = cpmReward;
-      calculationDetails = `CPM reward: (${verifiedViews.toLocaleString()} views / 1,000) × $${cpmRate.toFixed(2)} = $${cpmReward.toFixed(2)}`;
+      calculationDetails = viewCapApplied
+        ? `CPM reward: (${billableViews.toLocaleString()} billable views / 1,000) × $${cpmRate.toFixed(2)} = $${cpmReward.toFixed(2)} (Capped at ${MAX_EARNING_VIEWS_PER_VIDEO.toLocaleString()} earning views; ${totalViews.toLocaleString()} total views counted)`
+        : `CPM reward: (${billableViews.toLocaleString()} views / 1,000) × $${cpmRate.toFixed(2)} = $${cpmReward.toFixed(2)}`;
       break;
 
     case 'MILESTONE':
@@ -70,7 +97,7 @@ export function calculateSubmissionReward(
             ];
 
         for (const m of milestones.sort((a, b) => b.views - a.views)) {
-          if (verifiedViews >= m.views) {
+          if (billableViews >= m.views) {
             milestoneBonus = m.reward;
             calculationDetails = `Milestone achieved: ${m.views.toLocaleString()}+ views tier earned $${m.reward.toFixed(2)}`;
             break;
@@ -80,6 +107,9 @@ export function calculateSubmissionReward(
         if (!calculationDetails) {
           calculationDetails = `Minimum milestone not reached yet (Requires ${milestones[0]?.views.toLocaleString() || 10000} views)`;
         }
+        if (viewCapApplied) {
+          calculationDetails += ` (Earning views capped at ${MAX_EARNING_VIEWS_PER_VIDEO.toLocaleString()}; ${totalViews.toLocaleString()} total views counted)`;
+        }
       } catch {
         reward = 0;
         calculationDetails = 'Milestone parsing error';
@@ -88,9 +118,11 @@ export function calculateSubmissionReward(
 
     case 'HYBRID':
       baseReward = config.rewardPerClip || 5;
-      cpmReward = Number(((verifiedViews / 1000) * cpmRate).toFixed(2));
+      cpmReward = Number(((billableViews / 1000) * cpmRate).toFixed(2));
       reward = Number((baseReward + cpmReward).toFixed(2));
-      calculationDetails = `Hybrid: Base $${baseReward.toFixed(2)} + (${verifiedViews.toLocaleString()} views / 1,000 × $${cpmRate.toFixed(2)}) = $${reward.toFixed(2)}`;
+      calculationDetails = viewCapApplied
+        ? `Hybrid: Base $${baseReward.toFixed(2)} + (${billableViews.toLocaleString()} billable views / 1,000 × $${cpmRate.toFixed(2)}) = $${reward.toFixed(2)} (Earning views capped at ${MAX_EARNING_VIEWS_PER_VIDEO.toLocaleString()}; ${totalViews.toLocaleString()} total views counted)`
+        : `Hybrid: Base $${baseReward.toFixed(2)} + (${billableViews.toLocaleString()} views / 1,000 × $${cpmRate.toFixed(2)}) = $${reward.toFixed(2)}`;
       break;
   }
 
@@ -118,13 +150,16 @@ export function calculateSubmissionReward(
     rewardAmount: netReward,
     grossReward,
     platformFee,
+    billableViews,
+    totalViews,
     calculationDetails,
     breakdown: {
       baseReward,
       cpmReward,
       milestoneBonus,
       platformFee,
-      capApplied,
+      capApplied: capApplied || viewCapApplied,
+      viewCapApplied,
     },
   };
 }

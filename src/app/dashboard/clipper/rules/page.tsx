@@ -96,11 +96,14 @@ export default function ClipperRulesPage() {
             <p>
               Your payout is calculated using the formula:{' '}
               <span className="font-mono text-cyan-300 bg-white/[0.05] px-2 py-0.5 rounded">
-                Payout = (Verified Organic Views / 1,000) × Campaign CPM Rate
+                Payout = (Verified Views [Max 50,000 per video] / 1,000) × Campaign CPM Rate
               </span>
             </p>
             <ul className="list-disc list-inside space-y-1.5 pl-2 text-slate-300 text-xs">
               <li>Verification begins within 2 hours of submitting the live video link in your dashboard.</li>
+              <li>
+                <strong className="text-amber-300">50K Per-Video Earning Cap:</strong> Once an individual video crosses <strong className="text-white">50,000 views</strong>, earnings stop and are capped at the first 50,000 views. Views beyond 50,000 continue to be tracked and counted toward campaign totals and your <strong className="text-cyan-300">Pro (500K+) / Elite (2M+)</strong> clipper tier.
+              </li>
               <li>Views are audited and credited for up to 14 days from initial submission or until the campaign cap is reached.</li>
               <li>You can link multiple YouTube and Instagram accounts; all approved clip rewards consolidate into your single user profile.</li>
             </ul>

@@ -22,6 +22,7 @@ import {
   Copy,
 } from 'lucide-react';
 import { formatCurrency, formatNumber } from '@/lib/utils';
+import { calculateCappedCpmGross, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 interface VideoItem {
   id: string;
@@ -107,13 +108,19 @@ export default function ClipperEarningsPage() {
     [approvedSubmissions]
   );
 
-  // Total gross earnings earned from approved clips at $0.50 CPM ($0.50 per 1,000 views)
+  // Total gross earnings earned from approved clips (earnings stop at 50K views per clip; excess views still count)
   const totalGrossEarnings = useMemo(
     () =>
       Number(
         approvedSubmissions
           .reduce(
-            (sum, s) => sum + (s.rewardEarned || ((s.verifiedViews || s.reportedViews || 0) / 1000) * 0.5),
+            (sum, s) =>
+              sum +
+              (s.rewardEarned ||
+                calculateCappedCpmGross(
+                  s.verifiedViews || s.reportedViews || 0,
+                  s.campaign?.cpmRate || 0.5
+                )),
             0
           )
           .toFixed(2)
@@ -141,15 +148,24 @@ export default function ClipperEarningsPage() {
     [netEarnings, paidOutAmount]
   );
 
-  // Estimated pending earnings from clips awaiting admin approval (at $0.50 CPM)
+  // Estimated pending earnings from clips awaiting admin approval (capped at 50K earning views per video)
   const pendingViews = useMemo(
     () => pendingSubmissions.reduce((sum, s) => sum + (s.reportedViews || 0), 0),
     [pendingSubmissions]
   );
 
   const pendingApprovalAmount = useMemo(
-    () => Number(((pendingViews / 1000) * 0.5).toFixed(2)),
-    [pendingViews]
+    () =>
+      Number(
+        pendingSubmissions
+          .reduce(
+            (sum, s) =>
+              sum + calculateCappedCpmGross(s.reportedViews || 0, s.campaign?.cpmRate || 0.5),
+            0
+          )
+          .toFixed(2)
+      ),
+    [pendingSubmissions]
   );
 
   const totalExpectedEarnings = useMemo(
@@ -174,7 +190,9 @@ export default function ClipperEarningsPage() {
       const handle = s.postAccountHandle?.trim() || `${s.platform.toLowerCase()}_account`;
       const platform = s.platform || 'INSTAGRAM';
       const views = s.verifiedViews || s.reportedViews || 0;
-      const grossSubReward = Number((s.rewardEarned || (views / 1000) * 0.5).toFixed(2));
+      const grossSubReward = Number(
+        (s.rewardEarned || calculateCappedCpmGross(views, s.campaign?.cpmRate || 0.5)).toFixed(2)
+      );
       const reward = Number((grossSubReward * 0.97).toFixed(2));
 
       if (!map[handle]) {
@@ -494,6 +512,9 @@ export default function ClipperEarningsPage() {
                             </div>
                             <div className="font-mono text-emerald-400 text-[10px]">
                               {formatCurrency(vid.rewardEarned)}
+                              {vid.verifiedViews > MAX_EARNING_VIEWS_PER_VIDEO && (
+                                <span className="ml-1 text-[9px] text-amber-300">(50K Cap)</span>
+                              )}
                             </div>
                           </div>
                           {vid.videoUrl && (

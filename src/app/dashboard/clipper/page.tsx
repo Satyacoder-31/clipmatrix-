@@ -13,6 +13,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { formatCurrency, formatNumber, getStatusBadge } from '@/lib/utils';
+import { MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function ClipperOverviewPage() {
   const [stats, setStats] = useState<any>(null);
@@ -176,6 +177,9 @@ export default function ClipperOverviewPage() {
                       </div>
                       <div className="text-emerald-400 font-semibold text-[11px] font-mono">
                         {sub.rewardEarned > 0 ? `Earned ${formatCurrency(sub.rewardEarned)}` : (sub.status === 'PENDING_REVIEW' ? 'Pending Review ($0.00)' : '$0.00')}
+                        {(sub.verifiedViews || sub.reportedViews || 0) > MAX_EARNING_VIEWS_PER_VIDEO && (
+                          <span className="ml-1.5 text-[9px] text-amber-300">(50K Earn Cap)</span>
+                        )}
                       </div>
                     </div>
 

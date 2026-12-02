@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { formatCurrency, formatNumber } from '@/lib/utils';
+import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 import { ScrapedVideoStats } from '@/lib/scrapers/types';
 
 export default function AdminVerificationPage() {
@@ -381,19 +382,40 @@ export default function AdminVerificationPage() {
               </div>
 
               {/* Real-time calculated reward display */}
-              <div className="p-4 rounded-2xl bg-[#1b1035] border border-purple-700/50 flex items-center justify-between">
-                <div>
-                  <div className="text-[10px] text-purple-300 uppercase font-mono">Calculated Reward Output</div>
-                  <div className="text-2xl font-extrabold text-emerald-400 font-display">
-                    ${(
-                      ((parseInt(verifiedViews || '0', 10) / 1000) * Number(selectedSub.campaign?.cpmRate || 0.50)) || 0
-                    ).toFixed(2)}
+              {(() => {
+                const parsedAuditViews = parseInt(verifiedViews || '0', 10) || 0;
+                const previewReward = calculateSubmissionReward(
+                  {
+                    rewardModel: selectedSub.campaign?.rewardModel || 'CPM',
+                    rewardPerClip: Number(selectedSub.campaign?.rewardPerClip || 0),
+                    cpmRate: Number(selectedSub.campaign?.cpmRate || 0.50),
+                    milestoneRulesJson: selectedSub.campaign?.milestoneRulesJson,
+                    maxRewardPerClip: Number(selectedSub.campaign?.maxRewardPerClip || 0),
+                    remainingBudget: Number(
+                      (selectedSub.campaign?.remainingBudget ?? 100000) + (selectedSub.rewardEarned || 0)
+                    ),
+                  },
+                  parsedAuditViews
+                );
+                return (
+                  <div className="p-4 rounded-2xl bg-[#1b1035] border border-purple-700/50 flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-[10px] text-purple-300 uppercase font-mono">Calculated Net Reward Output</div>
+                      <div className="text-2xl font-extrabold text-emerald-400 font-display">
+                        ${previewReward.rewardAmount.toFixed(2)}
+                      </div>
+                      {parsedAuditViews > MAX_EARNING_VIEWS_PER_VIDEO && (
+                        <div className="text-[10px] text-amber-300 font-mono mt-0.5">
+                          50K view earning cap applied • All {parsedAuditViews.toLocaleString()} views counted
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right text-[11px] text-purple-300/80">
+                      Will credit to: <strong className="text-white">{selectedSub.clipper?.name || 'Clipper'}</strong>
+                    </div>
                   </div>
-                </div>
-                <div className="text-right text-[11px] text-purple-300/80">
-                  Will credit to: <strong className="text-white">{selectedSub.clipper?.name || 'Clipper'}</strong>
-                </div>
-              </div>
+                );
+              })()}
 
               <button
                 type="submit"

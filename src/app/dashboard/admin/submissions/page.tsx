@@ -34,6 +34,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';
+import { calculateCappedCpmGross, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 function InstagramIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -299,8 +300,11 @@ export default function AdminSubmissionsReviewPage() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setToastMsg(`✅ Verified ${viewsNum.toLocaleString()} views for ${auditSub.submissionNumber}! Clipper user wallet credited $${Number(data.rewardEarned || 0).toFixed(2)}.`);
-        setAuditMsg(`✅ Successfully verified! Clipper user wallet credited.`);
+        const creditedAmt = Number(
+          data.data?.rewardCalculation?.rewardAmount ?? data.data?.updatedSub?.rewardEarned ?? 0
+        );
+        setToastMsg(`✅ Verified ${viewsNum.toLocaleString()} views for ${auditSub.submissionNumber}! Clipper user wallet total reward: $${creditedAmt.toFixed(2)}.`);
+        setAuditMsg(`✅ Successfully verified! Clipper user wallet updated.`);
         fetchSubmissions();
         setAuditSub((prev: any) => (prev ? { ...prev, status: 'VIEWS_VERIFIED', verifiedViews: viewsNum } : null));
       } else {
@@ -845,6 +849,11 @@ export default function AdminSubmissionsReviewPage() {
                         <span className="text-cyan-400 font-mono font-bold flex items-center gap-1">
                           <Eye className="w-3 h-3" />
                           {sub.verifiedViews.toLocaleString()} Verified Views
+                          {sub.verifiedViews > MAX_EARNING_VIEWS_PER_VIDEO && (
+                            <span className="text-[10px] text-amber-300 font-normal ml-1 bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-500/25">
+                              50K Earn Cap
+                            </span>
+                          )}
                         </span>
                       ) : sub.reportedViews > 0 ? (
                         <span className="text-purple-300 font-mono font-semibold flex items-center gap-1">
@@ -1235,11 +1244,16 @@ export default function AdminSubmissionsReviewPage() {
                   <div className="text-xs text-slate-400">Estimated Clipper Payout</div>
                   <div className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300 font-mono">
                     $
-                    {(
-                      ((parseInt(auditVerifiedViews || '0', 10) / 1000) *
-                        Number(auditSub.campaign?.cpmRate || 0.50))
+                    {calculateCappedCpmGross(
+                      parseInt(auditVerifiedViews || '0', 10),
+                      Number(auditSub.campaign?.cpmRate || 0.50)
                     ).toFixed(2)}
                   </div>
+                  {parseInt(auditVerifiedViews || '0', 10) > MAX_EARNING_VIEWS_PER_VIDEO && (
+                    <div className="text-[10px] text-amber-300 font-mono mt-0.5">
+                      50K earning cap applied • All {parseInt(auditVerifiedViews || '0', 10).toLocaleString()} views counted
+                    </div>
+                  )}
                 </div>
               </div>
 

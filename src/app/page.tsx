@@ -47,6 +47,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { formatCurrency, formatNumber } from '@/lib/utils';
+import { getBillableViews, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<'brand' | 'clipper'>('brand');
@@ -54,7 +55,7 @@ export default function HomePage() {
   const [playingShowcase, setPlayingShowcase] = useState<'yash' | 'ig' | 'yt' | 'case' | null>(null);
 
   // Clipper Simulator state
-  const [viewsSim, setViewsSim] = useState(150000);
+  const [viewsSim, setViewsSim] = useState(50000);
   const [cpmSim, setCpmSim] = useState(0.5);
 
   // Contact form state
@@ -69,8 +70,9 @@ export default function HomePage() {
   const [contactLoading, setContactLoading] = useState(false);
   const [contactWhatsappUrl, setContactWhatsappUrl] = useState('');
 
-  // Clipper earnings (including 3% platform fee deduction)
-  const grossClipperEarnings = Number(((viewsSim / 1000) * cpmSim).toFixed(2));
+  // Clipper earnings (capped at 50K billable views per clip, including 3% platform fee deduction)
+  const billableViewsSim = getBillableViews(viewsSim);
+  const grossClipperEarnings = Number(((billableViewsSim / 1000) * cpmSim).toFixed(2));
   const platformFeeSim = Number((grossClipperEarnings * 0.03).toFixed(2));
   const potentialClipperEarnings = Number((grossClipperEarnings - platformFeeSim).toFixed(2));
 
@@ -716,6 +718,11 @@ export default function HomePage() {
                 <div className="text-[11px] text-purple-300/70 font-mono mt-0.5">
                   Net earnings (3% platform fee: -${platformFeeSim.toFixed(2)})
                 </div>
+                {viewsSim > MAX_EARNING_VIEWS_PER_VIDEO && (
+                  <div className="text-[10px] text-amber-300 font-mono mt-1">
+                    Earning stops at 50K views/clip • Extra views still count!
+                  </div>
+                )}
               </div>
               <div className="p-4 rounded-xl bg-[#140b26] border border-purple-900/40">
                 <div className="text-xs text-purple-300">Withdrawal Speed</div>

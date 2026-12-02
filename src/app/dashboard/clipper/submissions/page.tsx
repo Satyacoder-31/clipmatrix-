@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ExternalLink, Eye, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getStatusBadge, formatCurrency } from '@/lib/utils';
+import { MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function ClipperSubmissionsPage() {
   const [submissions, setSubmissions] = useState<any[]>([]);
@@ -99,7 +100,14 @@ export default function ClipperSubmissionsPage() {
                       </td>
                       <td className="py-3.5 px-4 font-bold">
                         {sub.rewardEarned > 0 ? (
-                          <span className="text-emerald-400 font-mono">{formatCurrency(sub.rewardEarned)}</span>
+                          <div>
+                            <span className="text-emerald-400 font-mono">{formatCurrency(sub.rewardEarned)}</span>
+                            {(sub.verifiedViews || sub.reportedViews || 0) > MAX_EARNING_VIEWS_PER_VIDEO && (
+                              <div className="text-[9px] text-amber-300 font-normal font-mono">
+                                50K view earn cap
+                              </div>
+                            )}
+                          </div>
                         ) : isPending ? (
                           <span className="text-slate-400 font-mono flex items-center gap-1 text-xs">
                             $0.00

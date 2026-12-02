@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { calculateCappedCpmGross, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export async function GET(
   request: Request,
@@ -71,7 +72,8 @@ export async function PATCH(
         creditedReward = Number(rewardAmount.toFixed(2));
       } else {
         const rate = submission.campaign.cpmRate > 0 ? submission.campaign.cpmRate : 0.5;
-        creditedReward = Number(((resolvedVerifiedViews / 1000) * rate).toFixed(2));
+        // Views above 50,000 continue to count toward totals, but earnings stop at 50,000 views
+        creditedReward = calculateCappedCpmGross(resolvedVerifiedViews, rate);
       }
     }
 
@@ -155,9 +157,13 @@ export async function PATCH(
     if (status === 'REJECTED' && rejectionReason) {
       message = `Your submission was rejected: "${rejectionReason}". Please review guidelines and submit an update.`;
     } else if (status === 'APPROVED') {
+      const capNotice =
+        resolvedVerifiedViews > MAX_EARNING_VIEWS_PER_VIDEO
+          ? ` All ${resolvedVerifiedViews.toLocaleString()} views are counted; earnings stop at ${MAX_EARNING_VIEWS_PER_VIDEO.toLocaleString()} views.`
+          : '';
       message = creditedReward > 0
-        ? `Congratulations! Your clip was approved. $${creditedReward.toFixed(2)} has been credited to your earnings!`
-        : `Congratulations! Your clip was approved. View tracking is active.`;
+        ? `Congratulations! Your clip was approved. $${creditedReward.toFixed(2)} has been credited to your earnings!${capNotice}`
+        : `Congratulations! Your clip was approved. View tracking is active.${capNotice}`;
     }
 
     await prisma.notification.create({

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, generateToken, DEMO_USERS } from '@/lib/auth';
-import { calculateSubmissionReward } from '@/lib/rewards';
+import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 /**
  * Super Admin & Engine View Verification Endpoint
@@ -62,8 +62,8 @@ export async function POST(request: Request) {
       viewsNum
     );
 
-    const newReward = rewardCalculation.rewardAmount;
-    const rewardDelta = newReward - submission.rewardEarned;
+    const newReward = Math.max(submission.rewardEarned, rewardCalculation.rewardAmount);
+    const rewardDelta = Math.max(0, newReward - submission.rewardEarned);
 
     // Resolve valid admin ID to avoid FK constraint issues
     let adminId = user.id;
@@ -175,7 +175,10 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       success: true,
       data: result,
-      message: `Verified ${viewsNum.toLocaleString()} views. Clipper credited with $${newReward.toFixed(2)}`,
+      message:
+        viewsNum > MAX_EARNING_VIEWS_PER_VIDEO
+          ? `Verified ${viewsNum.toLocaleString()} views (all views counted; earnings capped at ${MAX_EARNING_VIEWS_PER_VIDEO.toLocaleString()} views). Clipper total reward: $${newReward.toFixed(2)}`
+          : `Verified ${viewsNum.toLocaleString()} views. Clipper credited with $${newReward.toFixed(2)}`,
     });
 
     // Ensure session cookie aligns with ADMIN so subsequent actions stay authorized
