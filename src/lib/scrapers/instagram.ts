@@ -1,5 +1,92 @@
 import { ScrapedVideoStats, AudienceDemographics } from './types';
 
+function decodeBasicHtmlEntities(value: string): string {
+  return value
+    .replace(/&#0*64;/gi, '@')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+export function extractInstagramAuthorFromHtml(html: string): {
+  authorHandle: string | null;
+  authorName: string | null;
+  title: string | null;
+} {
+  let authorHandle: string | null = null;
+  let authorName: string | null = null;
+
+  const ogTitleMatch = html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i);
+  const title = ogTitleMatch ? decodeBasicHtmlEntities(ogTitleMatch[1]) : null;
+
+  const twitterTitleMatch = html.match(/<meta\s+name="twitter:title"\s+content="([^"]+)"/i);
+  if (twitterTitleMatch) {
+    const decodedTwitter = decodeBasicHtmlEntities(twitterTitleMatch[1]);
+    const handleInTwitter = decodedTwitter.match(/\((@[a-zA-Z0-9._]+)\)/);
+    if (handleInTwitter) authorHandle = handleInTwitter[1];
+    const nameInTwitter = decodedTwitter.split('(')[0]?.trim();
+    if (nameInTwitter) authorName = nameInTwitter;
+  }
+
+  if (!authorHandle) {
+    const ogUrlMatch = html.match(/https?:\/\/(?:www\.)?instagram\.com\/([a-zA-Z0-9._]+)\/(?:reel|reels|p)\//i);
+    if (ogUrlMatch && ogUrlMatch[1] && !['reel', 'reels', 'p', 'explore', 'accounts', 'share'].includes(ogUrlMatch[1].toLowerCase())) {
+      authorHandle = `@${ogUrlMatch[1]}`;
+    }
+  }
+
+  const ogDescMatch = html.match(/<meta\s+property="og:description"\s+content="([^"]+)"/i);
+  if (!authorHandle && ogDescMatch) {
+    const decodedDesc = decodeBasicHtmlEntities(ogDescMatch[1]);
+    const descAuthor = decodedDesc.match(/-\s*([a-zA-Z0-9._]+)\s+on\s+/i);
+    if (descAuthor) authorHandle = `@${descAuthor[1].trim()}`;
+  }
+
+  return { authorHandle, authorName, title };
+}
+
+/**
+ * Lightweight zero-cost resolver that extracts the real Instagram author handle
+ * from public Reel/Post OpenGraph HTML without invoking paid Apify or RapidAPI scrapers.
+ */
+export async function resolveInstagramAuthorHandle(
+  url: string
+): Promise<{ authorHandle: string; title?: string } | null> {
+  const shortcode = extractInstagramShortcode(url);
+  if (!shortcode) return null;
+
+  try {
+    const postUrl = `https://www.instagram.com/reel/${shortcode}/`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const pageRes = await fetch(postUrl, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!pageRes.ok) return null;
+    const html = await pageRes.text();
+    const parsed = extractInstagramAuthorFromHtml(html);
+    if (!parsed.authorHandle) return null;
+
+    return {
+      authorHandle: parsed.authorHandle,
+      title: parsed.title || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Extracts Instagram Reel/Post shortcode from URL
  */
@@ -327,31 +414,11 @@ export async function scrapeInstagramReel(url: string): Promise<ScrapedVideoStat
       isModeledViews = true;
     }
 
-    // Check video title and author handle
-    const ogTitleMatch = html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i);
-    let title = ogTitleMatch ? ogTitleMatch[1] : `Instagram Reel (${shortcode})`;
-
     // Dynamically extract real author handle and name from Instagram meta tags
-    let authorHandle = '@creator';
-    let authorName = 'Instagram Creator';
-
-    const twitterTitleMatch = html.match(/<meta\s+name="twitter:title"\s+content="([^"]+)"/i);
-    if (twitterTitleMatch) {
-      const handleInTwitter = twitterTitleMatch[1].match(/\((@[a-zA-Z0-9._]+)\)/);
-      if (handleInTwitter) authorHandle = handleInTwitter[1];
-      const nameInTwitter = twitterTitleMatch[1].split('(')[0]?.trim();
-      if (nameInTwitter) authorName = nameInTwitter;
-    }
-
-    if (authorHandle === '@creator') {
-      const ogUrlMatch = html.match(/https?:\/\/(?:www\.)?instagram\.com\/([a-zA-Z0-9._]+)\/reel\//i);
-      if (ogUrlMatch && ogUrlMatch[1] && !['reel', 'p', 'explore'].includes(ogUrlMatch[1])) {
-        authorHandle = `@${ogUrlMatch[1]}`;
-      } else if (ogDescMatch) {
-        const descAuthor = ogDescMatch[1].match(/-\s*([a-zA-Z0-9._]+)\s+on\s+/i);
-        if (descAuthor) authorHandle = `@${descAuthor[1].trim()}`;
-      }
-    }
+    const parsedAuthor = extractInstagramAuthorFromHtml(html);
+    const title = parsedAuthor.title || `Instagram Reel (${shortcode})`;
+    const authorHandle = parsedAuthor.authorHandle || '@creator';
+    const authorName = parsedAuthor.authorName || 'Instagram Creator';
 
     const demographics = calculateInstagramDemographics(viewCount, likeCount, commentCount, title);
     if (isModeledViews) {

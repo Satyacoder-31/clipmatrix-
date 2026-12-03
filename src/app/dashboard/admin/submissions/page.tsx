@@ -737,7 +737,7 @@ export default function AdminSubmissionsReviewPage() {
             const isRejected = sub.status === 'REJECTED';
 
             const clipperUser = sub.clipper;
-            const accountHandle = sub.postAccountHandle || clipperUser?.name || '@creator';
+            const accountHandle = sub.postAccountHandle?.trim() || 'Pending Sync';
             const cappedNetEarning = Number((getCappedSubGrossReward(sub) * 0.97).toFixed(2));
             const totalClipViews = sub.verifiedViews || sub.reportedViews || 0;
 

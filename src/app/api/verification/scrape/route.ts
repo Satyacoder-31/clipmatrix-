@@ -92,7 +92,10 @@ export async function POST(request: Request) {
               likesCount: stats.likeCount > 0 ? stats.likeCount : existing.likesCount,
               commentsCount: stats.commentCount > 0 ? stats.commentCount : existing.commentsCount,
               sharesCount: stats.shareCount > 0 ? stats.shareCount : existing.sharesCount,
-              ...(stats.authorHandle && (!existing.postAccountHandle || existing.postAccountHandle === '@creator')
+              ...(stats.authorHandle &&
+              !['@creator', '@instagram_creator', '@unverified_creator', '@tiktok_creator'].includes(
+                stats.authorHandle.toLowerCase()
+              )
                 ? { postAccountHandle: stats.authorHandle }
                 : {}),
               ...(stats.thumbnailUrl ? { thumbnailUrl: stats.thumbnailUrl } : {}),

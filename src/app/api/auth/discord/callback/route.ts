@@ -100,10 +100,7 @@ export async function GET(request: Request) {
             },
           },
           clipperProfile: {
-            create: {
-              instagramHandle: `@${discordUser.username}`,
-              youtubeHandle: `@${discordUser.username}`,
-            },
+            create: {},
           },
         },
         include: { clipperProfile: true, wallet: true },
@@ -135,8 +132,6 @@ export async function GET(request: Request) {
         await prisma.clipperProfile.create({
           data: {
             userId: user.id,
-            instagramHandle: `@${discordUser.username}`,
-            youtubeHandle: `@${discordUser.username}`,
           },
         });
       }

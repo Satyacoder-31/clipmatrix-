@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { scrapeVideoMetrics } from '@/lib/scrapers';
+import { scrapeVideoMetrics, resolveInstagramAuthorHandle } from '@/lib/scrapers';
 
 export async function GET(request: Request) {
   try {
@@ -103,7 +103,23 @@ export async function GET(request: Request) {
     // In Brand view, sanitize: NO clipper personal names/profiles, NO rewards/budget, ONLY views and social accounts
     if (isBrandView) {
       const sanitizedSubmissions = submissions.map((sub) => {
+        const cleanPostHandle =
+          sub.postAccountHandle &&
+          !['@creator', '@instagram_creator', '@unverified_creator', '@tiktok_creator'].includes(
+            sub.postAccountHandle.toLowerCase()
+          )
+            ? sub.postAccountHandle
+            : null;
+        const platformUpper = (sub.platform || '').toUpperCase();
+        const profilePlatformHandle =
+          platformUpper === 'YOUTUBE'
+            ? sub.clipper?.clipperProfile?.youtubeHandle
+            : platformUpper === 'TIKTOK'
+            ? sub.clipper?.clipperProfile?.tiktokHandle
+            : sub.clipper?.clipperProfile?.instagramHandle;
         const handle =
+          cleanPostHandle ||
+          profilePlatformHandle ||
           sub.clipper?.clipperProfile?.instagramHandle ||
           sub.clipper?.clipperProfile?.youtubeHandle ||
           sub.clipper?.clipperProfile?.tiktokHandle ||
@@ -221,14 +237,37 @@ export async function POST(request: Request) {
       );
     }
 
-    // Instagram scraper is paid: skip auto-scraping on clipper submission.
+    // Instagram scraper is paid: skip paid auto-scraping on clipper submission.
     // Fresh Instagram analytics are only scraped when Admin explicitly clicks Refresh.
+    // Still resolve the public Instagram author handle for free when not explicitly specified.
+    const IGNORED_HANDLES = new Set([
+      '@creator',
+      '@instagram_creator',
+      '@unverified_creator',
+      '@tiktok_creator',
+    ]);
+    let normalizedPostHandle =
+      typeof postAccountHandle === 'string' && postAccountHandle.trim()
+        ? postAccountHandle.trim().startsWith('@')
+          ? postAccountHandle.trim()
+          : `@${postAccountHandle.trim()}`
+        : '';
+
     let scrapedStats: any = null;
     if (platform.toUpperCase() !== 'INSTAGRAM') {
       try {
         scrapedStats = await scrapeVideoMetrics(cleanUrl);
       } catch {
         // Scraper fallback if video link is restricted or offline
+      }
+    } else if (!normalizedPostHandle) {
+      try {
+        const igAuthor = await resolveInstagramAuthorHandle(cleanUrl);
+        if (igAuthor?.authorHandle && !IGNORED_HANDLES.has(igAuthor.authorHandle.toLowerCase())) {
+          normalizedPostHandle = igAuthor.authorHandle;
+        }
+      } catch {
+        // Public HTML handle resolution optional fallback
       }
     }
 
@@ -240,8 +279,12 @@ export async function POST(request: Request) {
       if (!thumbnailUrl && scrapedStats.thumbnailUrl) {
         thumbnailUrl = scrapedStats.thumbnailUrl;
       }
-      if (!postAccountHandle && scrapedStats.authorHandle) {
-        postAccountHandle = scrapedStats.authorHandle;
+      if (
+        !normalizedPostHandle &&
+        scrapedStats.authorHandle &&
+        !IGNORED_HANDLES.has(scrapedStats.authorHandle.toLowerCase())
+      ) {
+        normalizedPostHandle = scrapedStats.authorHandle;
       }
     } else {
       if (!title || !title.trim()) {
@@ -292,6 +335,37 @@ export async function POST(request: Request) {
       reported = Math.round(likesCount * 15.3);
     }
 
+    // Resolve posting handle from platform-specific ConnectedAccount or verified ClipperProfile if not yet set
+    if (!normalizedPostHandle) {
+      const platformUpper = platform.toUpperCase();
+      const connectedForPlatform = await prisma.connectedAccount.findFirst({
+        where: {
+          userId: clipperId,
+          platform: { equals: platformUpper, mode: 'insensitive' },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (connectedForPlatform?.handle) {
+        normalizedPostHandle = connectedForPlatform.handle.startsWith('@')
+          ? connectedForPlatform.handle
+          : `@${connectedForPlatform.handle}`;
+      } else {
+        const profile = await prisma.clipperProfile.findUnique({ where: { userId: clipperId } });
+        const profileHandle =
+          platformUpper === 'YOUTUBE'
+            ? profile?.youtubeHandle
+            : platformUpper === 'TIKTOK'
+            ? profile?.tiktokHandle
+            : profile?.instagramHandle;
+        if (profileHandle && profileHandle.trim()) {
+          normalizedPostHandle = profileHandle.trim().startsWith('@')
+            ? profileHandle.trim()
+            : `@${profileHandle.trim()}`;
+        }
+      }
+    }
+
     const submission = await prisma.submission.create({
       data: {
         submissionNumber,
@@ -301,7 +375,7 @@ export async function POST(request: Request) {
         videoUrl: videoUrl.trim(),
         title: title.trim(),
         caption: caption || '',
-        postAccountHandle: postAccountHandle || user.clipperProfile?.instagramHandle || '',
+        postAccountHandle: normalizedPostHandle,
         thumbnailUrl: thumbnailUrl || campaign.thumbnailUrl,
         submissionNotes: submissionNotes || '',
         reportedViews: reported,
