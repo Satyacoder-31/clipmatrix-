@@ -98,11 +98,7 @@ export default function HomePage() {
         setContactSubmitted(true);
         if (data.whatsappUrl) {
           setContactWhatsappUrl(data.whatsappUrl);
-          try {
-            window.open(data.whatsappUrl, '_blank');
-          } catch {
-            // Popup blocker fallback
-          }
+          window.location.assign(data.whatsappUrl);
         }
       }
     } catch {
@@ -1447,7 +1443,9 @@ export default function HomePage() {
                   </div>
                   <div>
                     <div className="text-xs text-cyan-400 font-medium">Business Line</div>
-                    <div className="text-white font-semibold">+91 98201 44520</div>
+                    <a href="tel:+918208841835" className="text-white font-semibold hover:text-cyan-400 transition-colors">
+                      +91 82088 41835
+                    </a>
                   </div>
                 </div>
 
@@ -1457,7 +1455,7 @@ export default function HomePage() {
                   </div>
                   <div>
                     <div className="text-xs text-pink-400 font-medium">Headquarters</div>
-                    <div className="text-white font-semibold">Indiranagar, Bengaluru, Karnataka, India</div>
+                    <div className="text-white font-semibold">Hadapsar, Pune, Maharashtra, India</div>
                   </div>
                 </div>
               </div>
@@ -1489,7 +1487,7 @@ export default function HomePage() {
                       className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-[0_0_20px_rgba(16,185,129,0.35)] transition-all hover:scale-105"
                     >
                       <MessageSquare className="w-4 h-4" />
-                      <span>Forward to WhatsApp (+91 98201 44520)</span>
+                      <span>Forward to WhatsApp (+91 82088 41835)</span>
                       <ArrowUpRight className="w-4 h-4" />
                     </a>
                   </div>

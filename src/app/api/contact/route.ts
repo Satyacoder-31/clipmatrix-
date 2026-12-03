@@ -8,7 +8,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Name and email are required' }, { status: 400 });
     }
 
-    const targetPhone = process.env.NEXT_PUBLIC_CONSULTATION_PHONE || '919820144520';
+    const targetPhone = process.env.NEXT_PUBLIC_CONSULTATION_PHONE || '918208841835';
     const cleanTargetPhone = targetPhone.replace(/[^0-9]/g, '');
 
     const whatsappText = encodeURIComponent(
