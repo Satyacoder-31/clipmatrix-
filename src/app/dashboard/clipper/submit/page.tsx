@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { formatCurrency } from '@/lib/utils';
-import { getCappedSubGrossReward } from '@/lib/rewards';
+import { getCappedSubNetReward } from '@/lib/rewards';
 import {
   ArrowLeft,
   Calendar,
@@ -549,7 +549,7 @@ export default function SubmitClipPage() {
                           s.status === 'VIEWS_VERIFIED' ||
                           s.status === 'PAID';
                         if (!isApproved) return acc;
-                        return acc + Number((getCappedSubGrossReward(s) * 0.97).toFixed(2));
+                        return acc + getCappedSubNetReward(s);
                       }, 0)
                     )}
                   </div>

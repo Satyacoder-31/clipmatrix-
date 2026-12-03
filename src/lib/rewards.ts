@@ -36,7 +36,43 @@ export function calculateCappedCpmGross(views: number, cpmRate = 0.5): number {
 }
 
 /**
- * Resolves the effective gross reward for a submission, enforcing the 50K per-video
+ * Calculates net CPM reward after deducting the 3% platform fee, capped at 50,000 views per video.
+ */
+export function calculateCappedCpmNet(views: number, cpmRate = 0.5): number {
+  const gross = calculateCappedCpmGross(views, cpmRate);
+  const fee = Number((gross * PLATFORM_FEE_RATE).toFixed(2));
+  return Number((gross - fee).toFixed(2));
+}
+
+/**
+ * Resolves the effective net reward for a submission (what gets credited/paid to clipper),
+ * enforcing the 50K per-video earning view cap without double-deducting the 3% fee.
+ */
+export function getCappedSubNetReward(submission: {
+  rewardEarned?: number | null;
+  verifiedViews?: number | null;
+  reportedViews?: number | null;
+  campaign?: { cpmRate?: number | null; rewardModel?: string | null } | null;
+}): number {
+  const views = submission.verifiedViews || submission.reportedViews || 0;
+  const cpmRate =
+    submission.campaign?.cpmRate && submission.campaign.cpmRate > 0
+      ? submission.campaign.cpmRate
+      : 0.5;
+  const maxCappedNet = calculateCappedCpmNet(views, cpmRate);
+  const stored = Number(submission.rewardEarned || 0);
+  if (stored > 0) {
+    const model = (submission.campaign?.rewardModel || 'CPM').toUpperCase();
+    if (model === 'CPM' && views > MAX_EARNING_VIEWS_PER_VIDEO) {
+      return Math.min(stored, maxCappedNet);
+    }
+    return Number(stored.toFixed(2));
+  }
+  return maxCappedNet;
+}
+
+/**
+ * Resolves the effective gross reward (pre-3%-fee) for a submission, enforcing the 50K per-video
  * earning view cap even if a legacy database row stored a higher uncapped amount.
  */
 export function getCappedSubGrossReward(submission: {
@@ -53,11 +89,12 @@ export function getCappedSubGrossReward(submission: {
   const maxCappedGross = calculateCappedCpmGross(views, cpmRate);
   const stored = Number(submission.rewardEarned || 0);
   if (stored > 0) {
+    const storedAsGross = Number((stored / (1 - PLATFORM_FEE_RATE)).toFixed(2));
     const model = (submission.campaign?.rewardModel || 'CPM').toUpperCase();
     if (model === 'CPM' && views > MAX_EARNING_VIEWS_PER_VIDEO) {
-      return Math.min(stored, maxCappedGross);
+      return Math.min(storedAsGross, maxCappedGross);
     }
-    return stored;
+    return storedAsGross;
   }
   return maxCappedGross;
 }

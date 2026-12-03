@@ -377,13 +377,13 @@ export default function AdminClipperPayoutsPage() {
 
         <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#180f33] to-[#0d071c] border border-purple-900/40 shadow-lg relative overflow-hidden">
           <div className="flex items-center justify-between text-purple-400 mb-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider font-semibold">Gross Clipper Earnings</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider font-semibold">Total Clipper Earnings</span>
             <DollarSign className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">
             {formatCurrency(summary.totalGrossEarnings)}
           </div>
-          <div className="text-[11px] text-emerald-300/60 mt-1">Capped at 50K earning views/video</div>
+          <div className="text-[11px] text-emerald-300/60 mt-1">Net credited &amp; payable (50K view cap/video)</div>
         </div>
 
         <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#180f33] to-[#0d071c] border border-purple-900/40 shadow-lg relative overflow-hidden">

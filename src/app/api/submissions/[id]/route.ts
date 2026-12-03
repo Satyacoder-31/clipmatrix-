@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { calculateCappedCpmGross, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export async function GET(
   request: Request,
@@ -71,9 +71,19 @@ export async function PATCH(
       if (typeof rewardAmount === 'number' && rewardAmount > 0) {
         creditedReward = Number(rewardAmount.toFixed(2));
       } else {
-        const rate = submission.campaign.cpmRate > 0 ? submission.campaign.cpmRate : 0.5;
-        // Views above 50,000 continue to count toward totals, but earnings stop at 50,000 views
-        creditedReward = calculateCappedCpmGross(resolvedVerifiedViews, rate);
+        // Use unified reward calculation (50K earning view cap + 3% platform fee -> net credited payout)
+        const calc = calculateSubmissionReward(
+          {
+            rewardModel: submission.campaign.rewardModel,
+            rewardPerClip: submission.campaign.rewardPerClip,
+            cpmRate: submission.campaign.cpmRate,
+            milestoneRulesJson: submission.campaign.milestoneRulesJson,
+            maxRewardPerClip: submission.campaign.maxRewardPerClip,
+            remainingBudget: submission.campaign.remainingBudget,
+          },
+          resolvedVerifiedViews
+        );
+        creditedReward = calc.rewardAmount;
       }
     }
 

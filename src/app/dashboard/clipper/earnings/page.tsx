@@ -25,6 +25,7 @@ import { formatCurrency, formatNumber } from '@/lib/utils';
 import {
   calculateCappedCpmGross,
   getCappedSubGrossReward,
+  getCappedSubNetReward,
   MAX_EARNING_VIEWS_PER_VIDEO,
 } from '@/lib/rewards';
 
@@ -138,7 +139,7 @@ export default function ClipperEarningsPage() {
     () =>
       Number(
         approvedSubmissions
-          .reduce((sum, s) => sum + Number((getCappedSubGrossReward(s) * 0.97).toFixed(2)), 0)
+          .reduce((sum, s) => sum + getCappedSubNetReward(s), 0)
           .toFixed(2)
       ),
     [approvedSubmissions]
@@ -193,8 +194,7 @@ export default function ClipperEarningsPage() {
       const handle = s.postAccountHandle?.trim() || `${s.platform.toLowerCase()}_account`;
       const platform = s.platform || 'INSTAGRAM';
       const views = s.verifiedViews || s.reportedViews || 0;
-      const grossSubReward = Number(getCappedSubGrossReward(s).toFixed(2));
-      const reward = Number((grossSubReward * 0.97).toFixed(2));
+      const reward = getCappedSubNetReward(s);
 
       if (!map[handle]) {
         map[handle] = {

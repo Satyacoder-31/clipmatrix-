@@ -5,6 +5,7 @@ import {
   calculateCappedCpmGross,
   getBillableViews,
   getCappedSubGrossReward,
+  getCappedSubNetReward,
   getClipperTier,
   MAX_EARNING_VIEWS_PER_VIDEO,
 } from '@/lib/rewards';
@@ -74,13 +75,10 @@ export async function GET() {
           .toFixed(2)
       );
 
-      // Total net earnings summed consistently per clip (after 3% platform fee)
+      // Total net earnings summed consistently per clip (already net after 3% platform fee)
       const totalEarnings = Number(
         approvedSubs
-          .reduce((acc, s) => {
-            const grossSubReward = getCappedSubGrossReward(s);
-            return acc + Number((grossSubReward * 0.97).toFixed(2));
-          }, 0)
+          .reduce((acc, s) => acc + getCappedSubNetReward(s), 0)
           .toFixed(2)
       );
       const platformFee = Math.max(0, Number((grossEarnings - totalEarnings).toFixed(2)));
@@ -128,8 +126,7 @@ export async function GET() {
         const handle = s.postAccountHandle?.trim() || `${s.platform.toLowerCase()}_account`;
         const platform = s.platform || 'INSTAGRAM';
         const views = s.verifiedViews || s.reportedViews || 0;
-        const grossSubReward = Number(getCappedSubGrossReward(s).toFixed(2));
-        const reward = Number((grossSubReward * 0.97).toFixed(2));
+        const reward = getCappedSubNetReward(s);
 
         if (!accountMap[handle]) {
           accountMap[handle] = {

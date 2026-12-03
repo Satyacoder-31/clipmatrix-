@@ -13,7 +13,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { formatCurrency, formatNumber, getStatusBadge } from '@/lib/utils';
-import { getCappedSubGrossReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { getCappedSubNetReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function ClipperOverviewPage() {
   const [stats, setStats] = useState<any>(null);
@@ -183,7 +183,7 @@ export default function ClipperOverviewPage() {
                             sub.status === 'PAID';
                           const views = sub.verifiedViews || sub.reportedViews || 0;
                           const displayNet = isApproved
-                            ? Number((getCappedSubGrossReward(sub) * 0.97).toFixed(2))
+                            ? getCappedSubNetReward(sub)
                             : Number(sub.rewardEarned || 0);
 
                           if (displayNet > 0) {

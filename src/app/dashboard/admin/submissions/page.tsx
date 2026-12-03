@@ -36,7 +36,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { calculateCappedCpmGross, getCappedSubGrossReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { calculateCappedCpmGross, getCappedSubNetReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 function InstagramIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -738,7 +738,7 @@ export default function AdminSubmissionsReviewPage() {
 
             const clipperUser = sub.clipper;
             const accountHandle = sub.postAccountHandle?.trim() || 'Pending Sync';
-            const cappedNetEarning = Number((getCappedSubGrossReward(sub) * 0.97).toFixed(2));
+            const cappedNetEarning = getCappedSubNetReward(sub);
             const totalClipViews = sub.verifiedViews || sub.reportedViews || 0;
 
             return (

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ExternalLink, Eye, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getStatusBadge, formatCurrency } from '@/lib/utils';
-import { getCappedSubGrossReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { getCappedSubNetReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
 
 export default function ClipperSubmissionsPage() {
   const [submissions, setSubmissions] = useState<any[]>([]);
@@ -106,7 +106,7 @@ export default function ClipperSubmissionsPage() {
                             sub.status === 'PAID';
                           const views = sub.verifiedViews || sub.reportedViews || 0;
                           const displayNet = isApproved
-                            ? Number((getCappedSubGrossReward(sub) * 0.97).toFixed(2))
+                            ? getCappedSubNetReward(sub)
                             : Number(sub.rewardEarned || 0);
 
                           if (displayNet > 0) {
