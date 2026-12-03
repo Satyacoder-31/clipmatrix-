@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { formatCompactCurrency, formatCompactViews } from '@/lib/utils';
+import { formatCompactCurrency, formatCompactViews, formatCurrency } from '@/lib/utils';
 
 function InstagramIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
@@ -266,7 +266,7 @@ export default function MarketplacePage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] font-mono">
                         <span className="text-slate-400">
-                          BUDGET: <strong className="text-white">{formatCompactCurrency(usedBudget)}</strong> / {formatCompactCurrency(totalBudget)}
+                          BUDGET: <strong className="text-white">{formatCurrency(usedBudget, 0)}</strong> / {formatCompactCurrency(totalBudget)}
                         </span>
                         <span className="text-amber-400 font-bold">{budgetPercent}%</span>
                       </div>
