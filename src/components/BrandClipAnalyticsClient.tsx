@@ -243,7 +243,7 @@ export default function BrandClipAnalyticsClient({
           <div className="text-2xl font-extrabold text-white font-display mt-1">
             {summary.totalReels}
           </div>
-          <div className="text-[10px] text-cyan-300/70 font-mono">Live & Pending (Excl. Rejected)</div>
+          <div className="text-[10px] text-cyan-300/70 font-mono">Live & Pending Clips</div>
         </button>
 
         <div className="p-4 rounded-2xl bg-[#140c26] border border-purple-900/50">
