@@ -73,6 +73,7 @@ export default function DashboardSidebar({
     { label: 'Campaign Analytics', href: '/dashboard/brand', icon: LayoutDashboard },
     { label: 'My Campaigns & Views', href: '/dashboard/brand/campaigns', icon: FolderKanban },
     { label: 'Viral Social Clips', href: '/dashboard/brand/submissions', icon: CheckSquare },
+    { label: 'Clipper Accounts', href: '/dashboard/brand/accounts', icon: Users },
     { label: 'Profile & Account', href: '/dashboard/brand/profile', icon: UserCheck },
   ];
 

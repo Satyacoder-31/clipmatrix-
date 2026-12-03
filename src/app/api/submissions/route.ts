@@ -49,8 +49,8 @@ export async function GET(request: Request) {
     }
 
     if (isBrandView) {
-      // Brand portal shows only approved/live clips and hides internal moderation status
-      where.status = { in: ['APPROVED', 'VIEWS_VERIFIED', 'PAID'] };
+      // Brand portal includes pending + approved/live clips, excludes rejected clips, and hides internal status
+      where.status = { not: 'REJECTED' };
     } else if (status && status !== 'ALL') {
       where.status = status;
     }
@@ -87,6 +87,12 @@ export async function GET(request: Request) {
               avatar: true,
               email: true,
               clipperProfile: true,
+              connectedAccounts: {
+                select: {
+                  platform: true,
+                  handle: true,
+                },
+              },
             },
           },
           viewSnapshots: {
@@ -111,6 +117,9 @@ export async function GET(request: Request) {
             ? sub.postAccountHandle
             : null;
         const platformUpper = (sub.platform || '').toUpperCase();
+        const connectedPlatformHandle = sub.clipper?.connectedAccounts?.find(
+          (a: any) => a.platform?.toUpperCase() === platformUpper
+        )?.handle;
         const profilePlatformHandle =
           platformUpper === 'YOUTUBE'
             ? sub.clipper?.clipperProfile?.youtubeHandle
@@ -119,6 +128,7 @@ export async function GET(request: Request) {
             : sub.clipper?.clipperProfile?.instagramHandle;
         const handle =
           cleanPostHandle ||
+          connectedPlatformHandle ||
           profilePlatformHandle ||
           sub.clipper?.clipperProfile?.instagramHandle ||
           sub.clipper?.clipperProfile?.youtubeHandle ||

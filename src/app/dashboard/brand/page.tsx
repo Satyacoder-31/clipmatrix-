@@ -14,6 +14,8 @@ import {
   Unlock,
   KeyRound,
   AlertCircle,
+  Users,
+  UserX,
 } from 'lucide-react';
 import { formatNumber } from '@/lib/utils';
 import Link from 'next/link';
@@ -21,6 +23,8 @@ import Link from 'next/link';
 export default function BrandOverviewPage() {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [accountSummary, setAccountSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [accessCode, setAccessCode] = useState('');
   const [unlocking, setUnlocking] = useState(false);
@@ -31,10 +35,13 @@ export default function BrandOverviewPage() {
     Promise.all([
       fetch('/api/submissions?portal=brand').then((r) => r.json()),
       fetch('/api/campaigns?portal=brand').then((r) => r.json()),
+      fetch('/api/brand/accounts').then((r) => r.json()),
     ])
-      .then(([subData, campData]) => {
+      .then(([subData, campData, accData]) => {
         if (subData.submissions) setSubmissions(subData.submissions);
         if (campData.campaigns) setCampaigns(campData.campaigns);
+        if (accData.accounts) setAccounts(accData.accounts);
+        if (accData.summary) setAccountSummary(accData.summary);
       })
       .finally(() => setLoading(false));
   };
@@ -139,7 +146,7 @@ export default function BrandOverviewPage() {
           <div className="text-2xl sm:text-3xl font-extrabold text-white font-display">
             {submissions.length} Clips
           </div>
-          <div className="text-[10px] text-pink-300/70 font-mono">Circulating on Feeds</div>
+          <div className="text-[10px] text-pink-300/70 font-mono">Live & Pending Clips</div>
         </div>
 
         <div className="p-5 rounded-2xl bg-[#140c26] border border-purple-900/50 space-y-1">
@@ -270,6 +277,73 @@ export default function BrandOverviewPage() {
           </div>
         )}
       </div>
+
+      {/* Clipper Account Analytics Preview */}
+      {unlockedCampaigns.length > 0 && (
+        <div className="rounded-2xl bg-[#140c26] border border-purple-900/50 p-6 space-y-4 shadow-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-purple-900/40">
+            <div>
+              <h2 className="text-base font-bold text-white font-display flex items-center gap-2">
+                <Users className="w-4 h-4 text-cyan-400" />
+                <span>Clipper Account Analytics</span>
+              </h2>
+              <p className="text-xs text-purple-300/70">
+                Total reels and verified views per clipper social account, plus accounts that have not posted yet.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              {accountSummary && (
+                <Link
+                  href="/dashboard/brand/submissions?tab=inactive"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono font-bold hover:bg-amber-500/20 transition-colors"
+                >
+                  <UserX className="w-3.5 h-3.5" />
+                  <span>{accountSummary.inactiveAccounts} With 0 Reels</span>
+                </Link>
+              )}
+              <Link
+                href="/dashboard/brand/accounts"
+                className="font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 group"
+              >
+                <span>All Accounts ({accounts.length})</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+          </div>
+
+          {accounts.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400 font-mono">
+              No clipper accounts found yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              {accounts.slice(0, 6).map((acc) => (
+                <div
+                  key={acc.id}
+                  className="p-4 rounded-xl bg-[#0d1122] border border-white/[0.08] flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="font-mono font-bold text-cyan-300 truncate">{acc.handle}</div>
+                    <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+                      <span>{acc.platform}</span>
+                      <span>•</span>
+                      <span className={acc.totalReels === 0 ? 'text-amber-300' : 'text-slate-300'}>
+                        {acc.totalReels} {acc.totalReels === 1 ? 'Reel' : 'Reels'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-bold text-emerald-400 font-mono text-sm">
+                      {(acc.totalViews || 0).toLocaleString()}
+                    </div>
+                    <div className="text-[10px] text-slate-400 font-mono">Views</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Live Social Media Posts & Creator Accounts Table */}
       <div className="rounded-2xl bg-[#140c26] border border-purple-900/50 p-6 space-y-4 shadow-xl">
