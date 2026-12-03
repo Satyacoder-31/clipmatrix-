@@ -67,7 +67,8 @@ export async function GET(request: Request) {
       targetCampaignIds = [campaignId];
     }
 
-    const [submissions, participations, connectedAccounts, clipperProfiles] = await Promise.all([
+    // Strictly scoped ONLY to submissions & participations within this Brand's unlocked campaign(s)
+    const [submissions, participations] = await Promise.all([
       prisma.submission.findMany({
         where: {
           campaignId: { in: targetCampaignIds },
@@ -130,33 +131,6 @@ export async function GET(request: Request) {
           },
         },
       }),
-      prisma.connectedAccount.findMany({
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          userId: true,
-          platform: true,
-          handle: true,
-          verified: true,
-          addedAt: true,
-        },
-      }),
-      prisma.clipperProfile.findMany({
-        where: {
-          OR: [
-            { instagramHandle: { not: null } },
-            { youtubeHandle: { not: null } },
-            { tiktokHandle: { not: null } },
-          ],
-        },
-        select: {
-          userId: true,
-          instagramHandle: true,
-          youtubeHandle: true,
-          tiktokHandle: true,
-          createdAt: true,
-        },
-      }),
     ]);
 
     type AccountBucket = {
@@ -185,9 +159,8 @@ export async function GET(request: Request) {
 
     const accountMap = new Map<string, AccountBucket>();
     const postedUserIds = new Set<string>();
-    const userHasNamedHandle = new Set<string>();
 
-    // 1. Aggregate all non-rejected submissions by social account handle + platform
+    // 1. Aggregate non-rejected submissions posted in this brand's unlocked campaign(s)
     for (const sub of submissions) {
       postedUserIds.add(sub.clipperId);
       const platformUpper = (sub.platform || 'INSTAGRAM').toUpperCase();
@@ -247,89 +220,78 @@ export async function GET(request: Request) {
       });
     }
 
-    // Track campaign memberships per user so zero-reel connected accounts carry campaign context
-    const userCampaignsMap = new Map<string, { titles: Set<string>; joinedAt: string }>();
+    // 2. Include ONLY clippers who joined this brand's unlocked campaign(s) and have 0 non-rejected reels
     for (const pt of participations) {
-      const existing = userCampaignsMap.get(pt.clipperId) || {
-        titles: new Set<string>(),
-        joinedAt: pt.joinedAt.toISOString(),
-      };
-      if (pt.campaign?.title) existing.titles.add(pt.campaign.title);
-      userCampaignsMap.set(pt.clipperId, existing);
-    }
-
-    // 2. Include ConnectedAccount social handles (accounts with 0 reels posted appear with 0 reels / 0 views)
-    for (const acc of connectedAccounts) {
-      const platformUpper = (acc.platform || 'INSTAGRAM').toUpperCase();
-      if (platformFilter && platformFilter !== 'ALL' && platformUpper !== platformFilter) {
+      if (postedUserIds.has(pt.clipperId)) {
         continue;
       }
-      const handle = normalizeHandle(acc.handle);
-      if (!handle) continue;
-      userHasNamedHandle.add(acc.userId);
 
-      const key = `${platformUpper}::${handle.toLowerCase()}`;
-      if (!accountMap.has(key)) {
-        const userCamp = userCampaignsMap.get(acc.userId);
-        accountMap.set(key, {
-          id: key,
-          handle,
-          platform: platformUpper,
-          totalReels: 0,
-          totalViews: 0,
-          hasPosted: false,
-          verified: acc.verified,
-          accountSource: 'CONNECTED_ACCOUNT',
-          lastPostedAt: null,
-          joinedAt: (acc.addedAt || new Date()).toISOString(),
-          campaignsSet: new Set<string>(userCamp ? Array.from(userCamp.titles) : []),
-          clips: [],
-        });
-      }
-    }
+      const campTitle = pt.campaign?.title;
+      const linkedAccounts: Array<{
+        platform: string;
+        handle: string;
+        verified: boolean;
+        source: 'CONNECTED_ACCOUNT' | 'PROFILE_HANDLE';
+        addedAt?: Date;
+      }> = [];
 
-    // 3. Include explicit non-empty ClipperProfile social handles not yet in map
-    for (const cp of clipperProfiles) {
-      const candidates: Array<{ platform: string; handle: string | null }> = [
-        { platform: 'INSTAGRAM', handle: cp.instagramHandle },
-        { platform: 'YOUTUBE', handle: cp.youtubeHandle },
-        { platform: 'TIKTOK', handle: cp.tiktokHandle },
-      ];
-      for (const c of candidates) {
-        if (platformFilter && platformFilter !== 'ALL' && c.platform !== platformFilter) {
-          continue;
-        }
-        const handle = normalizeHandle(c.handle);
-        if (!handle) continue;
-        userHasNamedHandle.add(cp.userId);
-
-        const key = `${c.platform}::${handle.toLowerCase()}`;
-        if (!accountMap.has(key)) {
-          const userCamp = userCampaignsMap.get(cp.userId);
-          accountMap.set(key, {
-            id: key,
+      for (const acc of pt.clipper?.connectedAccounts || []) {
+        const handle = normalizeHandle(acc.handle);
+        if (handle) {
+          linkedAccounts.push({
+            platform: (acc.platform || 'INSTAGRAM').toUpperCase(),
             handle,
-            platform: c.platform,
-            totalReels: 0,
-            totalViews: 0,
-            hasPosted: false,
-            verified: true,
-            accountSource: 'PROFILE_HANDLE',
-            lastPostedAt: null,
-            joinedAt: cp.createdAt.toISOString(),
-            campaignsSet: new Set<string>(userCamp ? Array.from(userCamp.titles) : []),
-            clips: [],
+            verified: acc.verified,
+            source: 'CONNECTED_ACCOUNT',
+            addedAt: acc.addedAt,
           });
         }
       }
-    }
 
-    // 4. Include joined campaign participants who haven't posted any non-rejected reels and haven't linked a social handle yet
-    if (!platformFilter || platformFilter === 'ALL') {
-      for (const pt of participations) {
-        if (postedUserIds.has(pt.clipperId) || userHasNamedHandle.has(pt.clipperId)) {
-          continue;
+      const cp = pt.clipper?.clipperProfile;
+      const profileCandidates = [
+        { platform: 'INSTAGRAM', handle: cp?.instagramHandle },
+        { platform: 'YOUTUBE', handle: cp?.youtubeHandle },
+        { platform: 'TIKTOK', handle: cp?.tiktokHandle },
+      ];
+      for (const pc of profileCandidates) {
+        const handle = normalizeHandle(pc.handle);
+        if (handle) {
+          linkedAccounts.push({
+            platform: pc.platform,
+            handle,
+            verified: true,
+            source: 'PROFILE_HANDLE',
+          });
         }
+      }
+
+      if (linkedAccounts.length > 0) {
+        for (const la of linkedAccounts) {
+          if (platformFilter && platformFilter !== 'ALL' && la.platform !== platformFilter) {
+            continue;
+          }
+          const key = `${la.platform}::${la.handle.toLowerCase()}`;
+          if (!accountMap.has(key)) {
+            accountMap.set(key, {
+              id: key,
+              handle: la.handle,
+              platform: la.platform,
+              totalReels: 0,
+              totalViews: 0,
+              hasPosted: false,
+              verified: la.verified,
+              accountSource: la.source,
+              lastPostedAt: null,
+              joinedAt: (la.addedAt || pt.joinedAt).toISOString(),
+              campaignsSet: new Set<string>(campTitle ? [campTitle] : []),
+              clips: [],
+            });
+          } else if (campTitle) {
+            accountMap.get(key)!.campaignsSet.add(campTitle);
+          }
+        }
+      } else if (!platformFilter || platformFilter === 'ALL') {
         const key = `PARTICIPANT::${pt.clipperId}`;
         if (!accountMap.has(key)) {
           accountMap.set(key, {
@@ -343,11 +305,11 @@ export async function GET(request: Request) {
             accountSource: 'CAMPAIGN_PARTICIPANT',
             lastPostedAt: null,
             joinedAt: pt.joinedAt.toISOString(),
-            campaignsSet: new Set<string>(pt.campaign?.title ? [pt.campaign.title] : []),
+            campaignsSet: new Set<string>(campTitle ? [campTitle] : []),
             clips: [],
           });
-        } else if (pt.campaign?.title) {
-          accountMap.get(key)!.campaignsSet.add(pt.campaign.title);
+        } else if (campTitle) {
+          accountMap.get(key)!.campaignsSet.add(campTitle);
         }
       }
     }

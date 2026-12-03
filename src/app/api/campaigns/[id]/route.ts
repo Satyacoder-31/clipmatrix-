@@ -25,20 +25,24 @@ export async function GET(
           },
         },
         participations: user ? { where: { clipperId: user.id } } : false,
-        submissions: {
-          orderBy: { submittedAt: 'desc' },
-          take: 10,
-          include: {
-            clipper: {
-              select: {
-                id: true,
-                name: true,
-                avatar: true,
-                clipperProfile: true,
+        ...(user?.role === 'ADMIN'
+          ? {
+              submissions: {
+                orderBy: { submittedAt: 'desc' },
+                take: 10,
+                include: {
+                  clipper: {
+                    select: {
+                      id: true,
+                      name: true,
+                      avatar: true,
+                      clipperProfile: true,
+                    },
+                  },
+                },
               },
-            },
-          },
-        },
+            }
+          : {}),
         _count: {
           select: {
             submissions: true,
