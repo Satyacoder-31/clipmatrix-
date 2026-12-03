@@ -362,19 +362,14 @@ export default function AdminSubmissionsReviewPage() {
     return map;
   }, [submissions]);
 
-  // Filtered submissions based on selectedCampaignId, statusFilter, and search query
-  const filtered = useMemo(() => {
+  // Base submissions filtered by campaign and search (before status tab) for accurate tab counts
+  const baseFiltered = useMemo(() => {
     return submissions.filter((sub) => {
-      // 1. Campaign Filter
       if (selectedCampaignId !== 'ALL') {
         const subCampId = sub.campaignId || sub.campaign?.id;
         if (subCampId !== selectedCampaignId) return false;
       }
 
-      // 2. Status Filter
-      if (statusFilter !== 'ALL' && sub.status !== statusFilter) return false;
-
-      // 3. Search Query
       if (!search) return true;
       const q = search.toLowerCase();
       return (
@@ -385,7 +380,18 @@ export default function AdminSubmissionsReviewPage() {
         sub.campaign?.title?.toLowerCase().includes(q)
       );
     });
-  }, [submissions, selectedCampaignId, statusFilter, search]);
+  }, [submissions, selectedCampaignId, search]);
+
+  // Filtered submissions applying statusFilter tab
+  const filtered = useMemo(() => {
+    return baseFiltered.filter((sub) => {
+      if (statusFilter === 'ALL') return true;
+      if (statusFilter === 'APPROVED') {
+        return sub.status === 'APPROVED' || sub.status === 'VIEWS_VERIFIED' || sub.status === 'PAID';
+      }
+      return sub.status === statusFilter;
+    });
+  }, [baseFiltered, statusFilter]);
 
   const pendingCountTotal = submissions.filter((s) => s.status === 'PENDING_REVIEW').length;
   const activeCampaign = allCampaignsList.find((c) => c.id === selectedCampaignId);
@@ -640,16 +646,30 @@ export default function AdminSubmissionsReviewPage() {
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 text-xs">
           {[
-            { label: 'All Clips', val: 'ALL', count: filtered.length },
+            { label: 'All Clips', val: 'ALL', count: baseFiltered.length },
             {
               label: 'Pending Review',
               val: 'PENDING_REVIEW',
-              count: filtered.filter((s) => s.status === 'PENDING_REVIEW').length,
-              highlight: filtered.filter((s) => s.status === 'PENDING_REVIEW').length > 0,
+              count: baseFiltered.filter((s) => s.status === 'PENDING_REVIEW').length,
+              highlight: baseFiltered.filter((s) => s.status === 'PENDING_REVIEW').length > 0,
             },
-            { label: 'Approved', val: 'APPROVED' },
-            { label: 'Verified', val: 'VIEWS_VERIFIED' },
-            { label: 'Rejected', val: 'REJECTED' },
+            {
+              label: 'Approved',
+              val: 'APPROVED',
+              count: baseFiltered.filter(
+                (s) => s.status === 'APPROVED' || s.status === 'VIEWS_VERIFIED' || s.status === 'PAID'
+              ).length,
+            },
+            {
+              label: 'Verified',
+              val: 'VIEWS_VERIFIED',
+              count: baseFiltered.filter((s) => s.status === 'VIEWS_VERIFIED').length,
+            },
+            {
+              label: 'Rejected',
+              val: 'REJECTED',
+              count: baseFiltered.filter((s) => s.status === 'REJECTED').length,
+            },
           ].map((tab) => (
             <button
               key={tab.val}
