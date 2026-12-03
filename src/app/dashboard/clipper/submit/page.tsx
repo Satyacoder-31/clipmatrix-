@@ -582,10 +582,20 @@ export default function SubmitClipPage() {
                     >
                       <div className="flex items-center gap-3">
                         <span className="font-bold text-cyan-400 w-5">#{clipper.rank}</span>
-                        <span className="font-semibold text-white">{clipper.name}</span>
+                        <div>
+                          <span className="font-semibold text-white">{clipper.name}</span>
+                          {clipper.handle && (
+                            <span className="text-[10px] text-purple-400 font-mono ml-2">
+                              {clipper.handle}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center gap-4">
-                        <span className="text-slate-400">{(clipper.views || 0).toLocaleString()} views</span>
+                        <span className="text-purple-300 font-mono">{clipper.clips || 0} clips</span>
+                        <span className="text-slate-300 font-mono">
+                          {(clipper.views || 0).toLocaleString()} accepted views
+                        </span>
                         <span className="font-bold text-emerald-400">{formatCurrency(clipper.earned || 0)}</span>
                       </div>
                     </div>
