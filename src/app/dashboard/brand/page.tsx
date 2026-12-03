@@ -411,9 +411,11 @@ export default function BrandOverviewPage() {
                   <div className="flex items-center gap-4">
                     <div className="text-right">
                       <div className="font-bold text-white text-sm font-mono">
-                        {(sub.verifiedViews || 0).toLocaleString()} Views
+                        {(sub.verifiedViews || sub.reportedViews || 0).toLocaleString()} Views
                       </div>
-                      <div className="text-[10px] text-emerald-400 font-mono">Verified Reach</div>
+                      <div className="text-[10px] text-emerald-400 font-mono">
+                        {sub.verifiedViews > 0 ? 'Verified Reach' : 'Live Reach'}
+                      </div>
                     </div>
                   </div>
                 </div>

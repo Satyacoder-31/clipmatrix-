@@ -456,9 +456,11 @@ export default function BrandClipAnalyticsClient({
 
                       <td className="py-4 px-4">
                         <div className="font-bold text-white text-sm font-mono">
-                          {(sub.verifiedViews || 0).toLocaleString()}
+                          {(sub.verifiedViews || sub.reportedViews || 0).toLocaleString()}
                         </div>
-                        <div className="text-[10px] text-emerald-400 font-mono">Verified Views</div>
+                        <div className="text-[10px] text-emerald-400 font-mono">
+                          {sub.verifiedViews > 0 ? 'Verified Views' : 'Live Views'}
+                        </div>
                       </td>
                     </tr>
                   ))

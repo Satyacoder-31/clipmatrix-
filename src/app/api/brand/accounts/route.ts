@@ -200,8 +200,9 @@ export async function GET(request: Request) {
         accountMap.set(key, bucket);
       }
 
+      const clipViews = sub.verifiedViews || sub.reportedViews || 0;
       bucket.totalReels += 1;
-      bucket.totalViews += sub.verifiedViews || 0;
+      bucket.totalViews += clipViews;
       if (sub.campaign?.title) {
         bucket.campaignsSet.add(sub.campaign.title);
       }
@@ -214,7 +215,7 @@ export async function GET(request: Request) {
         title: sub.title,
         videoUrl: sub.videoUrl,
         platform: platformUpper,
-        verifiedViews: sub.verifiedViews || 0,
+        verifiedViews: clipViews,
         submittedAt: sub.submittedAt.toISOString(),
         campaignTitle: sub.campaign?.title || '',
       });
@@ -346,7 +347,10 @@ export async function GET(request: Request) {
         activeAccounts: activeAccounts.length,
         inactiveAccounts: inactiveAccounts.length,
         totalReels: submissions.length,
-        totalVerifiedViews: submissions.reduce((sum, s) => sum + (s.verifiedViews || 0), 0),
+        totalVerifiedViews: submissions.reduce(
+          (sum, s) => sum + (s.verifiedViews || s.reportedViews || 0),
+          0
+        ),
       },
       accounts,
     });
