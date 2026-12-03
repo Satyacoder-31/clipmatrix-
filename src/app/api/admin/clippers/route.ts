@@ -24,7 +24,14 @@ export async function GET() {
       where: { role: 'CLIPPER' },
       include: {
         clipperProfile: true,
-        wallet: true,
+        wallet: {
+          include: {
+            transactions: {
+              where: { type: 'REWARD_CREDIT' },
+              orderBy: { createdAt: 'desc' },
+            },
+          },
+        },
         submissions: {
           include: {
             campaign: {
@@ -44,6 +51,7 @@ export async function GET() {
     let overallGrossEarnings = 0;
     let overallPaidOut = 0;
     let overallUnpaidDue = 0;
+    const allWalletCredits: any[] = [];
 
     const formattedClippers = clippers.map((clipper) => {
       const approvedSubs = clipper.submissions.filter(
@@ -150,11 +158,37 @@ export async function GET() {
           billableViews: getBillableViews(views),
           earningCapReached: views > MAX_EARNING_VIEWS_PER_VIDEO,
           rewardEarned: reward,
+          walletCredited: Number((s.rewardEarned || 0).toFixed(2)),
+          isWalletCredited: (s.rewardEarned || 0) > 0,
           submittedAt: s.submittedAt,
         });
       }
 
       const accounts = Object.values(accountMap);
+
+      const subById = new Map(clipper.submissions.map((s) => [s.id, s]));
+      const walletCredits = (clipper.wallet?.transactions || []).map((tx) => {
+        const matchedSub = tx.referenceId ? subById.get(tx.referenceId) : undefined;
+        const entry = {
+          id: tx.id,
+          clipperId: clipper.id,
+          clipperName: clipper.name,
+          clipperEmail: clipper.email,
+          amount: Number((tx.amount || 0).toFixed(2)),
+          description: tx.description,
+          createdAt: tx.createdAt,
+          submissionId: matchedSub?.id || tx.referenceId || null,
+          submissionNumber: matchedSub?.submissionNumber || null,
+          clipTitle: matchedSub?.title || null,
+          videoUrl: matchedSub?.videoUrl || null,
+          postAccountHandle: matchedSub?.postAccountHandle || null,
+          platform: matchedSub?.platform || null,
+          campaignTitle: matchedSub?.campaign?.title || null,
+          verifiedViews: matchedSub?.verifiedViews || 0,
+        };
+        allWalletCredits.push(entry);
+        return entry;
+      });
 
       // Payout details
       const upiId = clipper.clipperProfile?.upiId || null;
@@ -199,8 +233,17 @@ export async function GET() {
         },
         accounts,
         payoutHistory: clipper.withdrawals,
+        wallet: {
+          balance: Number((clipper.wallet?.balance || 0).toFixed(2)),
+          lifetimeEarned: Number((clipper.wallet?.lifetimeEarned || 0).toFixed(2)),
+        },
+        walletCredits,
       };
     });
+
+    allWalletCredits.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
 
     return NextResponse.json({
       summary: {
@@ -209,8 +252,13 @@ export async function GET() {
         totalGrossEarnings: Number(overallGrossEarnings.toFixed(2)),
         totalPaidOut: Number(overallPaidOut.toFixed(2)),
         totalUnpaidDue: Number(overallUnpaidDue.toFixed(2)),
+        totalWalletCreditsCount: allWalletCredits.length,
+        totalWalletCreditedAmount: Number(
+          allWalletCredits.reduce((sum, tx) => sum + tx.amount, 0).toFixed(2)
+        ),
       },
       clippers: formattedClippers,
+      walletCredits: allWalletCredits,
     });
   } catch (error) {
     console.error('Error fetching admin clippers:', error);

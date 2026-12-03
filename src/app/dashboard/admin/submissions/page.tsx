@@ -882,18 +882,37 @@ export default function AdminSubmissionsReviewPage() {
                     </div>
                   </div>
 
-                  {isApproved && cappedNetEarning > 0 && (
+                  {isApproved && (
                     <div>
                       <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                        Clipper Earning
+                        Wallet Credit
                       </div>
-                      <div className="mt-1 font-mono text-sm font-bold text-emerald-400 flex items-center gap-1.5">
-                        <span>${cappedNetEarning.toFixed(2)}</span>
-                        {totalClipViews > MAX_EARNING_VIEWS_PER_VIDEO && (
-                          <span className="text-[10px] text-slate-400 font-normal">
-                            (on 50k views)
-                          </span>
-                        )}
+                      <div className="mt-1 font-mono text-sm font-bold flex items-center gap-1.5 flex-wrap">
+                        {(() => {
+                          const walletCredited =
+                            typeof sub.walletCreditedTotal === 'number' && sub.walletCreditedTotal > 0
+                              ? sub.walletCreditedTotal
+                              : sub.rewardEarned || 0;
+                          if (walletCredited > 0) {
+                            return (
+                              <>
+                                <span className="text-emerald-400">
+                                  +${Number(walletCredited).toFixed(2)} Credited
+                                </span>
+                                {totalClipViews > MAX_EARNING_VIEWS_PER_VIDEO && (
+                                  <span className="text-[10px] text-slate-400 font-normal">
+                                    (50k cap)
+                                  </span>
+                                )}
+                              </>
+                            );
+                          }
+                          return (
+                            <span className="text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-md">
+                              Not Credited Yet ($0.00)
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   )}

@@ -155,6 +155,42 @@ export async function GET(request: Request) {
       return NextResponse.json({ submissions: sanitizedSubmissions });
     }
 
+    if (user.role === 'ADMIN' && submissions.length > 0) {
+      const subIds = submissions.map((s) => s.id);
+      const creditTxns = await prisma.transaction.findMany({
+        where: {
+          type: 'REWARD_CREDIT',
+          referenceId: { in: subIds },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          referenceId: true,
+          amount: true,
+          description: true,
+          createdAt: true,
+        },
+      });
+      const creditMap = new Map<string, typeof creditTxns>();
+      for (const tx of creditTxns) {
+        if (!tx.referenceId) continue;
+        const list = creditMap.get(tx.referenceId) || [];
+        list.push(tx);
+        creditMap.set(tx.referenceId, list);
+      }
+      submissions = submissions.map((s) => {
+        const txList = creditMap.get(s.id) || [];
+        const walletCreditedTotal = Number(
+          txList.reduce((sum, t) => sum + (t.amount || 0), 0).toFixed(2)
+        );
+        return {
+          ...s,
+          walletCredits: txList,
+          walletCreditedTotal,
+        };
+      });
+    }
+
     return NextResponse.json({ submissions });
   } catch (error) {
     console.error('Error fetching submissions:', error);
