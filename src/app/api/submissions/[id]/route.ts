@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO, PLATFORM_FEE_RATE } from '@/lib/rewards';
 
 export async function GET(
   request: Request,
@@ -59,6 +59,7 @@ export async function PATCH(
 
     // Calculate reward and verified views to sync when approved/verified
     let creditedReward = 0;
+    let budgetDeduction = 0;
     let resolvedVerifiedViews = submission.verifiedViews || 0;
     if (status === 'APPROVED' || status === 'VIEWS_VERIFIED') {
       resolvedVerifiedViews =
@@ -70,6 +71,7 @@ export async function PATCH(
 
       if (typeof rewardAmount === 'number' && rewardAmount > 0) {
         creditedReward = Number(rewardAmount.toFixed(2));
+        budgetDeduction = Number((creditedReward / (1 - PLATFORM_FEE_RATE)).toFixed(2));
       } else {
         // Use unified reward calculation (50K earning view cap + 3% platform fee -> net credited payout)
         const calc = calculateSubmissionReward(
@@ -84,6 +86,7 @@ export async function PATCH(
           resolvedVerifiedViews
         );
         creditedReward = calc.rewardAmount;
+        budgetDeduction = calc.grossReward;
       }
     }
 
@@ -148,12 +151,13 @@ export async function PATCH(
           });
         }
 
-        // Decrement campaign remaining budget and complete campaign if budget exhausted
-        const willExhaustBudget = (submission.campaign.remainingBudget - creditedReward) <= 0;
+        // Decrement campaign remaining budget by gross amount (incl. 3% platform fee)
+        const deductAmount = budgetDeduction > 0 ? budgetDeduction : creditedReward;
+        const willExhaustBudget = (submission.campaign.remainingBudget - deductAmount) <= 0;
         await tx.campaign.update({
           where: { id: submission.campaignId },
           data: {
-            remainingBudget: { decrement: creditedReward },
+            remainingBudget: { decrement: deductAmount },
             ...(willExhaustBudget ? { status: 'COMPLETED' } : {}),
           },
         });

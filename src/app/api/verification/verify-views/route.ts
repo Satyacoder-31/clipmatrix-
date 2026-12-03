@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, generateToken, setSessionCookies, DEMO_USERS } from '@/lib/auth';
-import { calculateSubmissionReward, MAX_EARNING_VIEWS_PER_VIDEO } from '@/lib/rewards';
+import {
+  calculateSubmissionReward,
+  getCappedSubGrossReward,
+  MAX_EARNING_VIEWS_PER_VIDEO,
+} from '@/lib/rewards';
 
 /**
  * Super Admin & Engine View Verification Endpoint
@@ -49,6 +53,16 @@ export async function POST(request: Request) {
 
     const campaign = submission.campaign;
 
+    const previousGross =
+      submission.rewardEarned > 0
+        ? getCappedSubGrossReward({
+            rewardEarned: submission.rewardEarned,
+            verifiedViews: submission.verifiedViews,
+            reportedViews: submission.reportedViews,
+            campaign: { cpmRate: campaign.cpmRate, rewardModel: campaign.rewardModel },
+          })
+        : 0;
+
     // Calculate reward using flexible reward engine
     const rewardCalculation = calculateSubmissionReward(
       {
@@ -57,13 +71,15 @@ export async function POST(request: Request) {
         cpmRate: campaign.cpmRate,
         milestoneRulesJson: campaign.milestoneRulesJson,
         maxRewardPerClip: campaign.maxRewardPerClip,
-        remainingBudget: campaign.remainingBudget + submission.rewardEarned, // Allow re-calculating delta
+        remainingBudget: campaign.remainingBudget + previousGross, // Allow re-calculating gross delta
       },
       viewsNum
     );
 
     const newReward = Math.max(submission.rewardEarned, rewardCalculation.rewardAmount);
-    const rewardDelta = Math.max(0, newReward - submission.rewardEarned);
+    const rewardDelta = Math.max(0, Number((newReward - submission.rewardEarned).toFixed(2)));
+    const newGross = Math.max(previousGross, rewardCalculation.grossReward);
+    const budgetDelta = Math.max(0, Number((newGross - previousGross).toFixed(2)));
 
     // Resolve valid admin ID to avoid FK constraint issues
     let adminId = user.id;
@@ -103,14 +119,14 @@ export async function POST(request: Request) {
         },
       });
 
-      // 3. Update Campaign verified views and remaining budget
+      // 3. Update Campaign verified views and remaining budget (gross budget incl. 3% platform fee)
       const viewDelta = viewsNum - submission.verifiedViews;
-      const willExhaustBudget = (campaign.remainingBudget - rewardDelta) <= 0;
+      const willExhaustBudget = (campaign.remainingBudget - budgetDelta) <= 0;
       await tx.campaign.update({
         where: { id: campaign.id },
         data: {
           verifiedViews: { increment: Math.max(0, viewDelta) },
-          remainingBudget: { decrement: Math.max(0, rewardDelta) },
+          remainingBudget: { decrement: Math.max(0, budgetDelta) },
           ...(willExhaustBudget ? { status: 'COMPLETED' } : {}),
         },
       });
